@@ -1,0 +1,45 @@
+# dotfiles
+
+Debian 13 + Ubuntu 22.04. zsh · tmux · neovim. Tested from a clean box on both (`./test/run`).
+
+```sh
+git clone git@github.com:sskartheekadivi/dotfiles.git ~/dotfiles && ~/dotfiles/install
+```
+
+Re-run `./install` any time; it is idempotent. Steps: `packages` · `tools` · `link` · `nvim`.
+Existing files are moved to `~/.dotfiles-backup/<time>/`, never deleted.
+
+## Forgot something?
+
+| | |
+|---|---|
+| `keys` | fuzzy-search every keybinding I own |
+| `keys nvim` / `tmux` / `shell` / `git` | one sheet |
+| nvim: `<Space>` + wait | which-key menu · `<Space>?` searches all keymaps |
+| tmux: `prefix ?` | the cheatsheet in a popup (prefix = `Ctrl-a`) |
+
+## Layout
+
+Everything under `home/` is symlinked to the same path under `$HOME`. To add a dotfile, put it in `home/` and run `./install link`.
+
+```
+home/.zshrc .zshenv .gitconfig       shell, git
+home/.config/{nvim,tmux,clangd,git}  editor, multiplexer
+home/.local/bin/{keys,pj}            my two commands
+cheat/*.txt                          what `keys` shows — edit when you change a binding
+templates/zshrc.local                → ~/.zshrc.local (per-machine: toolchains, nvm). Not in git.
+```
+
+Per-machine, untracked: `~/.zshrc.local`, `~/.gitconfig.local` (name/email; also `sendemail.*` for `git send-email`).
+
+## How code navigation works
+
+- nvim's cwd follows the git repo of the file you're in, so `<Space>f` / `<Space>/` always search *that* repo.
+- `<Space>p` / `<Space>P` switch to any repo under `~/code` (set `PJ_ROOTS` to change), then find / grep.
+- `gd` uses clangd; if it can't, it falls back to ctags. Tags are built in the background the first time you open a C file in a repo.
+- In a built kernel tree, `compile_commands.json` is generated automatically. Other trees (U-Boot, Zephyr) rely on ctags, or put a `compile_commands.json` in the root.
+- tmux: `prefix f` / `pj` → one session per repo.
+
+## Versions
+
+nvim, tree-sitter CLI, zoxide are pinned at the top of `install` (apt is too old on 22.04). `b4` and `ruff` come from pipx. Plugin versions are locked in `lazy-lock.json`.

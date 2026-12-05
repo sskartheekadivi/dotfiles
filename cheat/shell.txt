@@ -1,0 +1,18 @@
+# zsh
+= find & jump
+Ctrl-r           search command history (fuzzy)
+Ctrl-t           paste a file path (fuzzy)
+Alt-c            cd into a subdirectory (fuzzy)
+z <part>         jump to a dir you use often (zoxide)    zi  pick interactively
+pj               pick a repo → tmux session
+fe               fuzzy-open a file in nvim    fcd  fuzzy cd
+= line editing
+Ctrl-a / Ctrl-e  start / end of line
+Ctrl-w           delete word back        Ctrl-u / Ctrl-k  delete to start / end
+Ctrl-← / →       by word
+Up / Down        history matching what you've typed
+Right arrow      accept the grey suggestion
+= aliases
+v=nvim  g=git  ll  la  ..  ...
+= machine-specific
+~/.zshrc.local   toolchains / CROSS_COMPILE / nvm — not in git

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Assertions run inside the container after ./install.
+set -uo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+fail=0
+check() { if ( eval "$2" ) >/tmp/out 2>&1; then printf 'PASS  %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; sed 's/^/        /' /tmp/out | head -15; fail=1; fi; }
+
+. /etc/os-release; echo "== $PRETTY_NAME  tmux=$(tmux -V)  zsh=$(zsh --version | cut -d' ' -f2)  fzf=$(fzf --version | cut -d' ' -f1)"
+
+check "nvim >= 0.11"             'nvim --version | head -1 | grep -E "v0\.(1[1-9]|[2-9][0-9])"'
+check "zsh starts clean"         'out=$(script -qec "zsh -ic exit" /dev/null 2>&1); [ -z "$out" ] || { echo "$out"; false; }'
+check "zsh: fd/bat/zoxide/fzf"   'script -qec "zsh -ic \"command -v fd bat zoxide fzf\"" /dev/null | wc -l | grep -q 4'
+check "zsh: fzf ctrl-r bound"    'script -qec "zsh -ic bindkey" /dev/null | grep -q fzf'
+check "zsh: autosuggest+syntax"  'script -qec "zsh -ic \"(( \\$+functions[_zsh_autosuggest_start] )) && (( \\$+functions[_zsh_highlight] ))\"" /dev/null'
+check "tmux conf loads"          'tmux -L t -f ~/.config/tmux/tmux.conf new-session -d && tmux -L t show -g prefix | grep -q C-a; r=$?; tmux -L t kill-server; exit $r'
+check "git identity + aliases"   'git config user.email | grep -q example && git config alias.lg'
+check "keys works"               'keys tmux | grep -q Alt-v'
+check "nvim starts, no errors"   'out=$(nvim --headless +"lua print(vim.g.colors_name)" +qa 2>&1); echo "$out"; echo "$out" | grep -q cyberdream'
+check "nvim: C parser installed" 'nvim --headless +"lua assert(#vim.api.nvim_get_runtime_file(\"parser/c.so\", true) > 0)" +qa'
+check "nvim: cpp parser (built)" 'nvim --headless +"lua assert(#vim.api.nvim_get_runtime_file(\"parser/cpp.so\", true) > 0)" +qa'
+check "nvim: treesitter active"  'printf "int main(void){return 0;}\n" > /tmp/t.c; nvim --headless /tmp/t.c +"lua vim.wait(500); assert(vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()])" +qa'
+check "nvim: clangd registered"  'nvim --headless /tmp/t.c +"lua vim.wait(1500); assert(#vim.lsp.get_clients()>0, \"no lsp client\")" +qa'
+exit $fail

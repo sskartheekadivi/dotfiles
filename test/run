@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# ./test/run [base-image ...]   default: Debian 13 and Ubuntu 22.04, from scratch, as a normal user.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bases=("$@"); [ ${#bases[@]} -gt 0 ] || bases=(debian:trixie ubuntu:22.04)
+for b in "${bases[@]}"; do
+  echo "######## $b"
+  docker build --progress=plain --build-arg BASE="$b" -f test/Dockerfile --target checked -t "dots-test:${b//[:\/]/-}" . 2>&1 | tail -${TAIL:-60}
+done

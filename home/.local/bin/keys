@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# keys           fuzzy-search every line of every cheatsheet  (answers "what was that binding?")
+# keys <topic>   show one sheet: tmux | nvim | shell | git
+# Also bound to  prefix + ?  in tmux.
+set -euo pipefail
+
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)"
+dir="$root/cheat"
+
+pager() { if [ -t 1 ]; then less -R; else cat; fi; }
+
+if [ $# -ge 1 ]; then
+  f="$dir/$1.txt"
+  [ -f "$f" ] || { echo "no sheet '$1'. have: $(cd "$dir" && ls | sed 's/\.txt//' | tr '\n' ' ')" >&2; exit 1; }
+  pager < "$f"
+  exit
+fi
+
+command -v fzf >/dev/null || { echo "fzf missing; try: keys tmux" >&2; exit 1; }
+cd "$dir"
+# "tmux │ Alt-v      split right"  — skip headings/blank lines
+grep -H -v -e '^\s*$' -e '^#' -e '^=' *.txt \
+  | sed -E 's/\.txt:/ │ /' \
+  | fzf --reverse --no-sort --prompt='keys> ' >/dev/null || true

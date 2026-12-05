@@ -1,0 +1,16 @@
+# git
+= aliases
+git st           short status + branch
+git lg           graph log, last 30
+git last         last commit with stat
+git d / ds       diff / staged diff
+git br           branches with upstream
+git amend        amend, keep message
+git unstage <f>  remove from index
+= kernel patch flow
+b4 am <msgid>    fetch a series from lore → mbox, then  git am <file>
+b4 prep -n x     start a series        b4 send --dry-run
+git send-email   set up in ~/.gitconfig.local (see README)
+git format-patch -1   /   scripts/checkpatch.pl --strict
+= defaults
+pull is ff-only · push auto-creates upstream · rerere on · identity in ~/.gitconfig.local

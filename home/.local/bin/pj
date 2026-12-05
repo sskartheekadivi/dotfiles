@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# pj — fuzzy-pick a git repo under ~/code (or $PJ_ROOTS) → open/attach its own tmux session.
+# One session per project. Also bound to  prefix + f  in tmux.
+set -euo pipefail
+roots="${PJ_ROOTS:-$HOME/code}"
+dir="$(find $roots -maxdepth 3 -name .git -prune -printf '%h\n' 2>/dev/null | sort | fzf --prompt='project> ')" || exit 0
+name="$(basename "$dir" | tr '.:' '__')"
+if [ -n "${TMUX:-}" ]; then
+  tmux has-session -t "=$name" 2>/dev/null || tmux new-session -ds "$name" -c "$dir"
+  tmux switch-client -t "=$name"
+else
+  exec tmux new-session -A -s "$name" -c "$dir"
+fi

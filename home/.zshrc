@@ -1,0 +1,76 @@
+# ~/.zshrc — plain zsh, no framework. Per-machine stuff goes in ~/.zshrc.local.
+# Cheatsheet: run `keys shell`
+
+# ── options ───────────────────────────────────────────────────────────────────
+setopt autocd interactive_comments prompt_subst no_beep
+setopt hist_ignore_all_dups hist_ignore_space share_history extended_history
+HISTFILE=~/.zsh_history
+HISTSIZE=100000
+SAVEHIST=100000
+
+# ── completion ────────────────────────────────────────────────────────────────
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+
+# ── keys ──────────────────────────────────────────────────────────────────────
+bindkey -e
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search     # ↑ : history matching what you typed
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[[H' beginning-of-line  '^[[F' end-of-line  '^[[3~' delete-char
+bindkey '^[[1;5C' forward-word    '^[[1;5D' backward-word   # Ctrl-← / Ctrl-→
+
+# ── prompt: dir, git branch (no dirty check: too slow on the kernel tree), ❯ ──
+autoload -Uz vcs_info
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' formats ' %F{magenta}%b%f'
+precmd() { vcs_info }
+_host=''; [[ -n $SSH_CONNECTION ]] && _host='%F{yellow}%n@%m%f '
+PROMPT='${_host}%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
+
+# ── fzf: Ctrl-R history, Ctrl-T files, Alt-C cd ───────────────────────────────
+if (( $+commands[fzf] )); then
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)                                   # fzf >= 0.48 (Debian 13)
+  else
+    for d in /usr/share/doc/fzf/examples /usr/share/fzf; do   # older (Ubuntu 22.04)
+      [[ -r $d/key-bindings.zsh ]] && source $d/key-bindings.zsh
+      [[ -r $d/completion.zsh   ]] && source $d/completion.zsh
+    done
+  fi
+  export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'
+  (( $+commands[fd] )) && export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git' \
+                          FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'
+fi
+
+# ── zoxide: `z foo` jumps to the dir you use most matching foo ────────────────
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# ── aliases & functions ───────────────────────────────────────────────────────
+alias ls='ls --color=auto' ll='ls -lh' la='ls -lAh'
+alias grep='grep --color=auto'
+alias ..='cd ..' ...='cd ../..'
+alias v=nvim g=git
+alias nvimdiff='nvim -d'
+alias myip='curl -s https://ipecho.net/plain; echo'
+
+t()     { tmux new-session -A -s "${1:-main}"; }   # attach-or-create session
+mkcd()  { mkdir -p -- "$1" && cd -- "$1"; }
+fe()    { local f; f=$(fzf --preview 'bat --color=always --line-range :200 {} 2>/dev/null || head -200 {}') && ${EDITOR:-nvim} "$f"; }   # fuzzy-open file
+fcd()   { local d; d=$(fd --type d 2>/dev/null | fzf) && cd "$d"; }   # fuzzy cd
+
+# ── plugins (installed by apt; paths are the same on Debian & Ubuntu) ─────────
+for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+  [[ -r $f ]] && source $f
+done
+# must be last
+for f in /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [[ -r $f ]] && source $f
+done
+
+# ── machine-specific (toolchains, work paths, nvm …) — not in git ─────────────
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local

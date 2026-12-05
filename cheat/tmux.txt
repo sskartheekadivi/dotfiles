@@ -1,0 +1,27 @@
+# tmux — prefix is Ctrl-a. Alt bindings need NO prefix.
+= projects (one tmux session per repo)
+prefix f         fuzzy-pick a repo → its own session
+pj               same, from a shell
+Alt-Up/Down      previous / next session
+prefix w         tree of everything
+= panes
+Alt-v / Alt-s    split right / below (same dir)
+Alt-h/j/k/l      move between panes     Alt-H/J/K/L  resize
+Alt-z            zoom on/off            Alt-x  kill pane
+Alt-p            floating shell popup
+= windows
+Alt-c            new window             Alt-Left/Right  prev / next
+prefix ,         rename window          prefix $  rename session
+prefix d         detach
+= moving panes
+Alt--            pull a pane in from another window (stacked)
+Alt-=            pull a pane in (beside)
+Alt-b            break pane into its own window
+Alt-B            send pane to a chosen session
+= copy mode (vi)
+prefix [         enter       v select   y copy to system clipboard
+/  ?             search      n N next/prev     q  leave
+= misc
+prefix r         reload config      prefix ?  this cheatsheet
+prefix C-a       send a literal Ctrl-a
+t [name]         (shell) attach-or-create a session

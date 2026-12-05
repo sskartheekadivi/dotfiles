@@ -1,0 +1,11 @@
+# ~/.zshrc.local — this machine only. Never committed.
+# Copied here from templates/zshrc.local by ./install if it didn't exist.
+
+# Cross toolchains:
+# export CROSS_COMPILE_64_PATH=$HOME/tools/arm-gnu-toolchain-15.2.rel1-x86_64-aarch64-none-linux-gnu/bin
+# export CROSS_COMPILE=$CROSS_COMPILE_64_PATH/aarch64-none-linux-gnu-
+# path+=($CROSS_COMPILE_64_PATH)
+
+# nvm (slow to load; only enable if you need node):
+# export NVM_DIR="$HOME/.nvm"
+# [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"

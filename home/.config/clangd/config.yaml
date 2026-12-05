@@ -1,0 +1,16 @@
+# Why this exists: the kernel/U-Boot are built with gcc, and clangd chokes on
+# gcc-only flags (wrong errors, no go-to-definition). Strip them globally.
+# Needs a compile_commands.json in the tree — nvim generates it for you
+# (see lua/config/nav.lua).
+CompileFlags:
+  Remove:
+    - -mabi=lp64
+    - -fno-allow-store-data-races
+    - -fzero-init-padding-bits=all
+    - -fmin-function-alignment=*
+    - -fconserve-stack
+    - -femit-struct-debug-baseonly
+    - -mstack-protector-guard=*
+    - -mstack-protector-guard-reg=*
+    - -mstack-protector-guard-offset=*
+    - -mbranch-protection=*

@@ -1,0 +1,35 @@
+# nvim — leader is <Space>. Press <Space> and wait: which-key lists everything.
+= navigate (cwd auto-follows the git repo of the current file)
+<Space>f         find file in this repo
+<Space>/         grep this repo (live)
+<Space>*         grep the word under cursor
+<Space>p         switch project → find file   (any repo under ~/code)
+<Space>P         switch project → grep
+<Space>b         open buffers
+<Space>r         recent files (all repos)
+<Space>s         symbols in this file
+<Space>S         symbols in this repo
+<Space>t         ctags search
+<Space>?         search ALL keymaps
+Ctrl-o / Ctrl-i  jump back / forward (works across files and repos)
+Ctrl-t           pop back after a tag jump
+= code (clangd if available, ctags otherwise — same keys)
+gd               go to definition  (LSP → falls back to ctags)
+gr               references
+gi  gD           implementation / declaration
+K                hover docs
+<Space>rn        rename   <Space>ca code action
+<Space>e         diagnostics for this line     ]d [d next/prev
+= git (gitsigns)
+]c  [c           next / prev changed hunk
+<Space>hp        preview hunk     <Space>hb  blame line
+= editing
+sa sd sr         surround add / delete / replace   (saiw" = quote word)
+gcc / gc{motion} toggle comment
+<Space>cw        trim trailing whitespace
+< >  in visual   indent, stay selected
+= windows
+Ctrl-h/j/k/l     move between splits
+<Space>w         save    <Space>q  close window    Esc  clear highlight
+= when something's wrong
+:Lazy            plugins     :checkhealth   diagnose     :LspInfo / :LspRestart
