@@ -19,10 +19,14 @@ bindkey -e
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search
 zle -N down-line-or-beginning-search
-bindkey '^[[A' up-line-or-beginning-search     # ↑ : history matching what you typed
-bindkey '^[[B' down-line-or-beginning-search
-bindkey '^[[H' beginning-of-line  '^[[F' end-of-line  '^[[3~' delete-char
-bindkey '^[[1;5C' forward-word    '^[[1;5D' backward-word   # Ctrl-← / Ctrl-→
+# Inside tmux, arrows/Home/End send different escape codes (application mode) than
+# outside it, so bind both forms.
+for k in '^[[A' '^[OA'; do bindkey $k up-line-or-beginning-search; done     # ↑ : history matching what you typed
+for k in '^[[B' '^[OB'; do bindkey $k down-line-or-beginning-search; done
+for k in '^[[H' '^[OH' '^[[1~'; do bindkey $k beginning-of-line; done
+for k in '^[[F' '^[OF' '^[[4~'; do bindkey $k end-of-line; done
+bindkey '^[[3~' delete-char
+bindkey '^[[1;5C' forward-word '^[[1;5D' backward-word                     # Ctrl-← / Ctrl-→
 
 # ── prompt: dir, git branch (no dirty check: too slow on the kernel tree), ❯ ──
 autoload -Uz vcs_info
@@ -42,6 +46,8 @@ if (( $+commands[fzf] )); then
       [[ -r $d/completion.zsh   ]] && source $d/completion.zsh
     done
   fi
+  # Alt-c is taken by tmux (new window) → fuzzy-cd on Ctrl-g instead
+  (( $+widgets[fzf-cd-widget] )) && bindkey '^g' fzf-cd-widget
   export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'
   (( $+commands[fd] )) && export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git' \
                           FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'

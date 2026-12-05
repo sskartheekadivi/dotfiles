@@ -2,14 +2,15 @@
 = find & jump
 Ctrl-r           search command history (fuzzy)
 Ctrl-t           paste a file path (fuzzy)
-Alt-c            cd into a subdirectory (fuzzy)
+Ctrl-g           cd into a subdirectory (fuzzy)   [Alt-c is tmux's new-window]
 z <part>         jump to a dir you use often (zoxide)    zi  pick interactively
 pj               pick a repo → tmux session
 fe               fuzzy-open a file in nvim    fcd  fuzzy cd
 = line editing
-Ctrl-a / Ctrl-e  start / end of line
+Home / End       start / end of line   (inside tmux Ctrl-a is the prefix: Ctrl-a Ctrl-a = line start)
+Ctrl-e           end of line
 Ctrl-w           delete word back        Ctrl-u / Ctrl-k  delete to start / end
-Ctrl-← / →       by word
+Ctrl-← / →       by word   (Alt-b/f/p don't work inside tmux: tmux owns Alt)
 Up / Down        history matching what you've typed
 Right arrow      accept the grey suggestion
 = aliases

@@ -15,10 +15,12 @@ Ctrl-o / Ctrl-i  jump back / forward (works across files and repos)
 Ctrl-t           pop back after a tag jump
 = code (clangd if available, ctags otherwise — same keys)
 gd               go to definition  (LSP → falls back to ctags)
-gr               references
-gi  gD           implementation / declaration
+grr              references (fuzzy list)
+gri              implementation
+grn              rename
+gra              code action
+gD               declaration
 K                hover docs
-<Space>rn        rename   <Space>ca code action
 <Space>e         diagnostics for this line     ]d [d next/prev
 = git (gitsigns)
 ]c  [c           next / prev changed hunk
@@ -26,7 +28,7 @@ K                hover docs
 = editing
 sa sd sr         surround add / delete / replace   (saiw" = quote word)
 gcc / gc{motion} toggle comment
-<Space>cw        trim trailing whitespace
+<Space>x         trim trailing whitespace
 < >  in visual   indent, stay selected
 = windows
 Ctrl-h/j/k/l     move between splits

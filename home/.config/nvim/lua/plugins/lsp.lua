@@ -24,11 +24,8 @@ return {
       callback = function(ev)
         local function map(lhs, rhs, desc) vim.keymap.set("n", lhs, rhs, { buffer = ev.buf, desc = desc }) end
         map("gD", vim.lsp.buf.declaration, "Declaration")
-        map("gi", vim.lsp.buf.implementation, "Implementation")
-        map("gr", "<cmd>FzfLua lsp_references<CR>", "References")
+        map("grr", "<cmd>FzfLua lsp_references<CR>", "References (fuzzy)")
         map("K", vim.lsp.buf.hover, "Hover docs")
-        map("<leader>rn", vim.lsp.buf.rename, "Rename")
-        map("<leader>ca", vim.lsp.buf.code_action, "Code action")
         map("<leader>e", vim.diagnostic.open_float, "Line diagnostics")
         map("]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, "Next diagnostic")
         map("[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, "Prev diagnostic")

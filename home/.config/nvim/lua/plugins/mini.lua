@@ -7,6 +7,6 @@ return {
     require("mini.surround").setup()
     require("mini.trailspace").setup()
     require("mini.statusline").setup({ use_icons = false })
-    vim.keymap.set("n", "<leader>cw", function() require("mini.trailspace").trim() end, { desc = "Trim trailing whitespace" })
+    vim.keymap.set("n", "<leader>x", function() require("mini.trailspace").trim() end, { desc = "Trim trailing whitespace" })
   end,
 }
