@@ -48,7 +48,9 @@ if (( $+commands[fzf] )); then
   fi
   # Alt-c is taken by tmux (new window) → fuzzy-cd on Ctrl-g instead
   (( $+widgets[fzf-cd-widget] )) && bindkey '^g' fzf-cd-widget
-  export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'
+  # light terminal? tell fzf (read at shell start; `theme` flips it for new shells)
+  [[ $(<~/.local/state/theme 2>/dev/null) == light ]] && _fzfc='--color=light' || _fzfc='--color=dark'
+  export FZF_DEFAULT_OPTS="--height 40% --layout=reverse --border $_fzfc"
   (( $+commands[fd] )) && export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git' \
                           FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'
 fi
@@ -70,6 +72,8 @@ fe()    { local f; f=$(fzf --preview 'bat --color=always --line-range :200 {} 2>
 fcd()   { local d; d=$(fd --type d 2>/dev/null | fzf) && cd "$d"; }   # fuzzy cd
 
 # ── plugins (installed by apt; paths are the same on Debian & Ubuntu) ─────────
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#7b8496'   # readable on both black and white
+export BAT_THEME=ansi                          # bat uses the terminal palette → follows the theme
 for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
   [[ -r $f ]] && source $f
 done

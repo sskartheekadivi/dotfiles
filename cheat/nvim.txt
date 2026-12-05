@@ -32,6 +32,7 @@ gcc / gc{motion} toggle comment
 < >  in visual   indent, stay selected
 = windows
 Ctrl-h/j/k/l     move between splits
+<Space>T         toggle dark/light (whole setup)
 <Space>w         save    <Space>q  close window    Esc  clear highlight
 = when something's wrong
 :Lazy            plugins     :checkhealth   diagnose     :LspInfo / :LspRestart

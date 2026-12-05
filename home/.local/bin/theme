@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# theme [dark|light|toggle|apply|status]      (no argument = toggle)
+# One switch for everything: kitty, tmux, running nvims, new shells, and GNOME's own dark mode.
+# The mode lives in ~/.local/state/theme. Also: tmux `prefix T`, nvim `<Space>T`.
+set -euo pipefail
+
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+current() { [ "$(cat "$state" 2>/dev/null)" = light ] && echo light || echo dark; }
+
+case "${1:-toggle}" in
+  dark|light) mode="$1" ;;
+  toggle)     [ "$(current)" = dark ] && mode=light || mode=dark ;;
+  apply)      mode="$(current)" ;;                 # re-apply the saved mode (install uses this)
+  status)     current; exit 0 ;;
+  *) echo "usage: theme [dark|light|toggle|apply|status]" >&2; exit 1 ;;
+esac
+
+# 1. state file (atomic rename, so nvim's file watcher sees one clean change)
+mkdir -p "$(dirname "$state")"
+printf '%s\n' "$mode" > "$state.tmp" && mv "$state.tmp" "$state"
+
+# 2. kitty: current-theme.conf is machine state (not in git); SIGUSR1 reloads every kitty live
+mkdir -p ~/.config/kitty ~/.config/tmux
+cp "$root/home/.config/kitty/themes/$mode.conf" ~/.config/kitty/current-theme.conf
+pkill -USR1 -x kitty 2>/dev/null || true
+
+# 3. tmux: same idea; re-source into the running server if there is one
+cp "$root/home/.config/tmux/themes/$mode.conf" ~/.config/tmux/current-theme.conf
+if tmux has-session 2>/dev/null; then tmux source-file ~/.config/tmux/current-theme.conf; fi
+
+# 4. GNOME / GTK apps / browsers follow along (harmless no-op without a desktop session)
+if command -v gsettings >/dev/null; then
+  gsettings set org.gnome.desktop.interface color-scheme "$([ "$mode" = light ] && echo default || echo prefer-dark)" 2>/dev/null || true
+fi
+
+# nvim watches the state file by itself; zsh/fzf pick it up in new shells.
+echo "theme: $mode"

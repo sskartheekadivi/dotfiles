@@ -22,6 +22,7 @@ Alt-B            send pane to a chosen session
 prefix [         enter       v select   y copy to system clipboard
 /  ?             search      n N next/prev     q  leave
 = misc
+prefix T         toggle dark/light (whole setup)
 prefix r         reload config      prefix ?  this cheatsheet
 prefix C-a       send a literal Ctrl-a
 t [name]         (shell) attach-or-create a session

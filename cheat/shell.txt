@@ -17,6 +17,9 @@ Right arrow      accept the grey suggestion
 v=nvim  g=git  ll  la  ..  ...
 = machine-specific
 ~/.zshrc.local   toolchains / CROSS_COMPILE / nvm — not in git
+= theme
+theme            toggle dark/light for kitty + tmux + nvim + new shells + GNOME
+theme dark|light|status      (also: tmux prefix T, nvim <Space>T)
 = terminal (kitty) — all its keys are Ctrl+Shift+…, so tmux's Alt keys never clash
 Ctrl+Shift+C / V copy / paste       Ctrl+Shift+F5  reload kitty.conf
 Ctrl+Shift+= / -  font size         Ctrl+Shift+Backspace  reset font size

@@ -147,6 +147,7 @@ step_link() {
   done < <(find "$ROOT/home" -type f -print0 | sort -z)
 
   # machine-specific, untracked files
+  "$ROOT/home/.local/bin/theme" apply >/dev/null && ok "theme: $("$ROOT/home/.local/bin/theme" status)"
   [ -e "$HOME/.zshrc.local" ] || { cp "$ROOT/templates/zshrc.local" "$HOME/.zshrc.local"; ok "~/.zshrc.local (from template)"; }
   git_identity
 }
