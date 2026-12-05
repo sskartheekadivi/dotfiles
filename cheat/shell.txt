@@ -17,3 +17,7 @@ Right arrow      accept the grey suggestion
 v=nvim  g=git  ll  la  ..  ...
 = machine-specific
 ~/.zshrc.local   toolchains / CROSS_COMPILE / nvm — not in git
+= terminal (kitty) — all its keys are Ctrl+Shift+…, so tmux's Alt keys never clash
+Ctrl+Shift+C / V copy / paste       Ctrl+Shift+F5  reload kitty.conf
+Ctrl+Shift+= / -  font size         Ctrl+Shift+Backspace  reset font size
+Ctrl+Shift+Enter  new kitty window  (rarely needed — use tmux)

@@ -11,6 +11,7 @@ WORKDIR /home/tester/dotfiles
 COPY --chown=tester . .
 ENV GIT_NAME=Test GIT_EMAIL=test@example.com
 RUN ./install
+RUN ./install gui
 # second run must be a no-op and not fail
 RUN ./install link
 FROM installed AS checked

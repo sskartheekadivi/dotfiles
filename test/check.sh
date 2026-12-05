@@ -20,4 +20,12 @@ check "nvim: C parser installed" 'nvim --headless +"lua assert(#vim.api.nvim_get
 check "nvim: cpp parser (built)" 'nvim --headless +"lua assert(#vim.api.nvim_get_runtime_file(\"parser/cpp.so\", true) > 0)" +qa'
 check "nvim: treesitter active"  'printf "int main(void){return 0;}\n" > /tmp/t.c; nvim --headless /tmp/t.c +"lua vim.wait(500); assert(vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()])" +qa'
 check "nvim: clangd registered"  'nvim --headless /tmp/t.c +"lua vim.wait(1500); assert(#vim.lsp.get_clients()>0, \"no lsp client\")" +qa'
+if command -v kitty >/dev/null; then
+  cat > /tmp/kchk.py <<'PY'
+import sys
+from kitty.config import load_config
+o = load_config(sys.argv[1]); assert o.term == "xterm-256color" and o.scrollback_lines == 10000
+PY
+  check "kitty.conf parses"      'kitty +runpy "exec(open(\"/tmp/kchk.py\").read())" ~/.config/kitty/kitty.conf'
+fi
 exit $fail

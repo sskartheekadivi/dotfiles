@@ -7,6 +7,7 @@ git clone git@github.com:sskartheekadivi/dotfiles.git ~/dotfiles && ~/dotfiles/i
 ```
 
 Re-run `./install` any time; it is idempotent. Steps: `packages` · `tools` · `link` · `nvim`.
+On a desktop also run `./install gui` (kitty terminal; skipped by default so servers stay clean).
 Existing files are moved to `~/.dotfiles-backup/<time>/`, never deleted.
 
 ## Forgot something?
@@ -24,7 +25,7 @@ Everything under `home/` is symlinked to the same path under `$HOME`. To add a d
 
 ```
 home/.zshrc .zshenv .gitconfig       shell, git
-home/.config/{nvim,tmux,clangd,git}  editor, multiplexer
+home/.config/{nvim,tmux,kitty,clangd,git}  editor, multiplexer, terminal
 home/.local/bin/{keys,pj}            my two commands
 cheat/*.txt                          what `keys` shows — edit when you change a binding
 templates/zshrc.local                → ~/.zshrc.local (per-machine: toolchains, nvm). Not in git.
@@ -42,4 +43,4 @@ Per-machine, untracked: `~/.zshrc.local`, `~/.gitconfig.local` (name/email; also
 
 ## Versions
 
-nvim, tree-sitter CLI, zoxide are pinned at the top of `install` (apt is too old on 22.04). `b4` and `ruff` come from pipx. Plugin versions are locked in `lazy-lock.json`.
+nvim, tree-sitter CLI, zoxide, kitty are pinned at the top of `install` (apt is too old on 22.04). `b4` and `ruff` come from pipx. Plugin versions are locked in `lazy-lock.json`.
