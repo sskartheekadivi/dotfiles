@@ -10,7 +10,7 @@
 # Nothing here persists: a new shell/tmux pane starts clean.
 
 # Where downloaded toolchains/SDKs live. Override in ~/.zshrc.local if you like.
-: ${SDK:=$([[ -d ~/sdk ]] && print ~/sdk || print ~/tools)}
+: ${SDK:=~/sdk}
 
 typeset -gA _use_saved          # VAR -> value before `use` touched it (or the marker)
 typeset -g  _use_name _use_path0

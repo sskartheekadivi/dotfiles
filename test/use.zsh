@@ -7,7 +7,7 @@ if [[ $2 != real ]]; then
     d=$SDK/arm-gnu-toolchain-15.2.rel1-x86_64-$t/bin; mkdir -p $d
     printf '#!/bin/sh\necho stub-gcc\n' > $d/$t-gcc; chmod +x $d/$t-gcc
   done
-else SDK=$HOME/tools; fi
+else SDK=$HOME/sdk; fi
 SDKBAK=$SDK
 source $repo/home/.config/zsh/use.zsh
 tmpcfg=$(mktemp -d); mkdir -p $tmpcfg/.config; ln -s $repo/home/.config/use $tmpcfg/.config/use; HOME=$tmpcfg
