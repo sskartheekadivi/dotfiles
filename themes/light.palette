@@ -1,0 +1,23 @@
+# Light palette. Soft warm paper (not pure white) + charcoal text: ~11:1 contrast.
+# Accents are darker than cyberdream's stock light ones, which were only 2.6–3.9:1 on off-white.
+# cursor_bg / colorcol_bg are deliberately only a shade darker than bg so text stays readable.
+bg=#eceae4
+bg_alt=#e3e0d9
+cursor_bg=#e2dfd8
+colorcol_bg=#e6e3dc
+overlay=#d3d0c8
+selection=#cddaee
+fg=#2b2f36
+muted=#5d6577
+black=#2b2f36
+white=#8a8f9a
+bright_white=#eceae4
+blue=#0057d1
+green=#007a0a
+cyan=#00727d
+red=#c41200
+yellow=#806500
+magenta=#b800a8
+pink=#d6005a
+orange=#a85f00
+purple=#8a10e0

@@ -16,17 +16,26 @@ case "${1:-toggle}" in
   *) echo "usage: theme [dark|light|toggle|apply|status]" >&2; exit 1 ;;
 esac
 
-# 1. state file (atomic rename, so nvim's file watcher sees one clean change)
-mkdir -p "$(dirname "$state")"
+# 1. palette + state (written first; nvim's watcher fires on the state file, so it sees both)
+mkdir -p "$(dirname "$state")" ~/.config/kitty ~/.config/tmux
+cp "$root/themes/$mode.palette" "$state-palette"
 printf '%s\n' "$mode" > "$state.tmp" && mv "$state.tmp" "$state"
 
+# render a template: every @key@ → value from the palette (@mode@ → dark|light)
+render() {
+  local args=(-e "s|@mode@|$mode|g") k v
+  while IFS='=' read -r k v; do
+    [[ $k =~ ^[a-z_0-9]+$ ]] && args+=(-e "s|@$k@|${v%% *}|g")
+  done < "$root/themes/$mode.palette"
+  sed "${args[@]}" "$1"
+}
+
 # 2. kitty: current-theme.conf is machine state (not in git); SIGUSR1 reloads every kitty live
-mkdir -p ~/.config/kitty ~/.config/tmux
-cp "$root/home/.config/kitty/themes/$mode.conf" ~/.config/kitty/current-theme.conf
+render "$root/themes/kitty.tmpl" > ~/.config/kitty/current-theme.conf
 pkill -USR1 -x kitty 2>/dev/null || true
 
 # 3. tmux: same idea; re-source into the running server if there is one
-cp "$root/home/.config/tmux/themes/$mode.conf" ~/.config/tmux/current-theme.conf
+render "$root/themes/tmux.tmpl" > ~/.config/tmux/current-theme.conf
 if tmux has-session 2>/dev/null; then tmux source-file ~/.config/tmux/current-theme.conf; fi
 
 # 4. GNOME / GTK apps / browsers follow along (harmless no-op without a desktop session)

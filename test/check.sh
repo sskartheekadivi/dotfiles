@@ -20,7 +20,7 @@ check "nvim: C parser installed" 'nvim --headless +"lua assert(#vim.api.nvim_get
 check "nvim: cpp parser (built)" 'nvim --headless +"lua assert(#vim.api.nvim_get_runtime_file(\"parser/cpp.so\", true) > 0)" +qa'
 check "nvim: treesitter active"  'printf "int main(void){return 0;}\n" > /tmp/t.c; nvim --headless /tmp/t.c +"lua vim.wait(500); assert(vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()])" +qa'
 check "nvim: clangd registered"  'nvim --headless /tmp/t.c +"lua vim.wait(1500); assert(#vim.lsp.get_clients()>0, \"no lsp client\")" +qa'
-check "theme: tmux flips live"   'tmux new-session -d; theme dark >/dev/null; a=$(tmux show -g status-style); theme light >/dev/null; b=$(tmux show -g status-style); tmux kill-server; theme dark >/dev/null; [ "$a" != "$b" ] && echo "$b" | grep -q eaeaea'
+check "theme: tmux flips live"   'tmux new-session -d; theme dark >/dev/null; a=$(tmux show -g status-style); theme light >/dev/null; b=$(tmux show -g status-style); tmux kill-server; theme dark >/dev/null; [ "$a" != "$b" ] && echo "$b" | grep -q e3e0d9'
 check "theme: nvim flips live"   'theme light >/dev/null; nvim --headless +"lua assert(vim.o.background==\"light\"); vim.system({\"theme\",\"dark\"}):wait(); vim.wait(2000, function() return vim.o.background==\"dark\" end); assert(vim.o.background==\"dark\")" +qa'
 check "theme: zsh still clean"   'theme light >/dev/null; out=$(script -qec "zsh -ic exit" /dev/null 2>&1); theme dark >/dev/null; [ -z "$out" ]'
 if command -v kitty >/dev/null; then

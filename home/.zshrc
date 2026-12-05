@@ -72,7 +72,8 @@ fe()    { local f; f=$(fzf --preview 'bat --color=always --line-range :200 {} 2>
 fcd()   { local d; d=$(fd --type d 2>/dev/null | fzf) && cd "$d"; }   # fuzzy cd
 
 # ── plugins (installed by apt; paths are the same on Debian & Ubuntu) ─────────
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#7b8496'   # readable on both black and white
+_m=$(sed -n 's/^muted=//p' ~/.local/state/theme-palette 2>/dev/null)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=${_m:-#7b8496}"   # the palette's muted colour (new shells)
 export BAT_THEME=ansi                          # bat uses the terminal palette → follows the theme
 for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
   [[ -r $f ]] && source $f
