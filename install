@@ -199,7 +199,7 @@ step_gui() {
 
   # launcher entry so it shows up in the app menu
   local apps="$HOME/.local/share/applications"; mkdir -p "$apps"
-  sed -e "s|^Exec=kitty|Exec=$app/bin/kitty|" -e "s|^Icon=kitty|Icon=$app/share/icons/hicolor/256x256/apps/kitty.png|" \
+  sed -e "s|^TryExec=kitty|TryExec=$app/bin/kitty|" -e "s|^Exec=kitty|Exec=$app/bin/kitty|" -e "s|^Icon=kitty|Icon=$app/share/icons/hicolor/256x256/apps/kitty.png|" \
     "$app/share/applications/kitty.desktop" > "$apps/kitty.desktop"
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
   ok "app menu entry"
