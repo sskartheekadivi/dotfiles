@@ -23,6 +23,7 @@ check "nvim: clangd registered"  'nvim --headless /tmp/t.c +"lua vim.wait(1500);
 check "theme: tmux flips live"   'tmux new-session -d; theme dark >/dev/null; a=$(tmux show -g status-style); theme light >/dev/null; b=$(tmux show -g status-style); tmux kill-server; theme dark >/dev/null; [ "$a" != "$b" ] && echo "$b" | grep -q e3e0d9'
 check "theme: nvim flips live"   'theme light >/dev/null; nvim --headless +"lua assert(vim.o.background==\"light\"); vim.system({\"theme\",\"dark\"}):wait(); vim.wait(2000, function() return vim.o.background==\"dark\" end); assert(vim.o.background==\"dark\")" +qa'
 check "theme: zsh still clean"   'theme light >/dev/null; out=$(script -qec "zsh -ic exit" /dev/null 2>&1); theme dark >/dev/null; [ -z "$out" ]'
+check "use: kernel/uboot/zephyr envs" 'zsh ~/dotfiles/test/use.zsh ~/dotfiles 2>&1 | tee /tmp/use.out | grep -q FAIL && { grep FAIL /tmp/use.out; false; } || [ "$(grep -c PASS /tmp/use.out)" -ge 15 ]'
 if command -v kitty >/dev/null; then
   cat > /tmp/kchk.py <<'PY'
 import sys

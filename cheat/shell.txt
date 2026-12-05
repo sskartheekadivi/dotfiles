@@ -6,6 +6,12 @@ Ctrl-g           cd into a subdirectory (fuzzy)   [Alt-c is tmux's new-window]
 z <part>         jump to a dir you use often (zoxide)    zi  pick interactively
 pj               pick a repo → tmux session
 fe               fuzzy-open a file in nvim    fcd  fuzzy cd
+= build environments (this shell only; a new pane starts clean; prompt shows [name])
+use              pick one (fzf)            use off    undo everything, restore old values
+use kernel       ARM64 kernel: ARCH=arm64 CROSS_COMPILE=aarch64-…       use kernel32  32-bit ARM
+use uboot        TI U-Boot+TF-A+OP-TEE: CROSS_COMPILE_64/_32 (+ CROSS_COMPILE64/32), ARCH unset
+use zephyr       west venv from ~/code/zephyrproject + ZEPHYR_BASE
+use show         what's active           add your own: ~/.config/use/<name>.sh (dotfiles: home/.config/use/)
 = line editing
 Home / End       start / end of line   (inside tmux Ctrl-a is the prefix: Ctrl-a Ctrl-a = line start)
 Ctrl-e           end of line

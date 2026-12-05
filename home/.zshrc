@@ -34,7 +34,7 @@ zstyle ':vcs_info:*' enable git
 zstyle ':vcs_info:git:*' formats ' %F{magenta}%b%f'
 precmd() { vcs_info }
 _host=''; [[ -n $SSH_CONNECTION ]] && _host='%F{yellow}%n@%m%f '
-PROMPT='${_host}%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
+PROMPT='${_host}${_use_name:+%F{cyan}[$_use_name]%f }%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
 
 # ── fzf: Ctrl-R history, Ctrl-T files, Alt-C cd ───────────────────────────────
 if (( $+commands[fzf] )); then
@@ -70,6 +70,9 @@ t()     { tmux new-session -A -s "${1:-main}"; }   # attach-or-create session
 mkcd()  { mkdir -p -- "$1" && cd -- "$1"; }
 fe()    { local f; f=$(fzf --preview 'bat --color=always --line-range :200 {} 2>/dev/null || head -200 {}') && ${EDITOR:-nvim} "$f"; }   # fuzzy-open file
 fcd()   { local d; d=$(fd --type d 2>/dev/null | fzf) && cd "$d"; }   # fuzzy cd
+
+# ── build environments: `use kernel|uboot|zephyr|off` ───────────────────────────
+[[ -r ~/.config/zsh/use.zsh ]] && source ~/.config/zsh/use.zsh
 
 # ── plugins (installed by apt; paths are the same on Debian & Ubuntu) ─────────
 _m=$(sed -n 's/^muted=//p' ~/.local/state/theme-palette 2>/dev/null)

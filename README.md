@@ -28,6 +28,7 @@ home/.zshrc .zshenv .gitconfig       shell, git
 home/.config/{nvim,tmux,kitty,clangd,git}  editor, multiplexer, terminal
 home/.local/bin/{keys,pj}            my two commands
 themes/*.palette                     all colours, one file per mode (edit + `theme apply`)
+home/.config/use/*.sh                build environments for `use kernel|uboot|zephyr` (toolchains found under $SDK = ~/sdk or ~/tools)
 cheat/*.txt                          what `keys` shows — edit when you change a binding
 templates/zshrc.local                → ~/.zshrc.local (per-machine: toolchains, nvm). Not in git.
 ```
