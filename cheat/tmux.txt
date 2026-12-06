@@ -27,4 +27,7 @@ prefix r         reload config      prefix ?  this cheatsheet
 prefix C-a       send a literal Ctrl-a
 t [name]         (shell) attach-or-create a session
 = status bar (right side)
-[env] branch user@host hh:mm     env = `use kernel`… of this pane · branch of this pane's dir · host only over ssh
+cpu 12%  mem 41%  ↓1.2M ↑34K  bat 87%+  [env] branch user@host  hh:mm  dd Mon
+  cpu/mem/net/battery come from scripts/sysstat.sh (refresh every 5s; net = default-route interface)
+  ≥140 columns: everything · 100-139: no network · <100: none.   bat shows only on laptops, disk only when ≥90% full
+  [env] = `use` env of this pane · branch of this pane's dir · user@host only when you came in over ssh

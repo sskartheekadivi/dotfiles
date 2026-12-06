@@ -3,7 +3,7 @@ set -g status-interval 5
 set -g status-style    "bg=@bg_alt@,fg=@fg@"
 set -g status-left     "#[bg=#{?client_prefix,@magenta@,@blue@},fg=@bg@,bold] #S #[default] "
 set -g status-left-length  30
-set -g status-right    "#[fg=@cyan@]#{?@use,[#{@use}] ,}#[fg=@magenta@]#(~/.config/tmux/scripts/gitbranch.sh '#{pane_current_path}')#[fg=@yellow@]#(~/.config/tmux/scripts/sshhost.sh '#{client_pid}')#[fg=@muted@] %H:%M  %d %b "
+set -g status-right    "#(~/.config/tmux/scripts/sysstat.sh #{client_width} @muted@ @yellow@ @red@)#[fg=@cyan@]#{?@use,[#{@use}] ,}#[fg=@magenta@]#(~/.config/tmux/scripts/gitbranch.sh '#{pane_current_path}')#[fg=@yellow@]#(~/.config/tmux/scripts/sshhost.sh '#{client_pid}')#[fg=@muted@] %H:%M  %d %b "
 set -g status-right-length 120
 set -g window-status-format         "#[fg=@muted@] #I  #W "
 set -g window-status-current-format "#[bg=@overlay@,fg=@blue@,bold] #I  #W#{?window_zoomed_flag, [Z],} "

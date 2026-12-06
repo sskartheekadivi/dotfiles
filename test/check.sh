@@ -30,6 +30,7 @@ check "git: delta pager, pd/ps/dft"   'd=$(mktemp -d); cd $d; git init -q; print
 check "tig config parses"             'script -qec "tig --version" /dev/null | grep -q tig; printf "q" | script -qec "TERM=xterm tig status" /dev/null 2>&1 | grep -qi "error in"; [ $? -ne 0 ]'
 check "prompt: renders clean, shows [env]" 'zsh -ic "_use_prompt; a=\$(print -rP -- \"\$PROMPT\"); [[ \$a != *\"[]\"* && \$a != *\"}\"* ]] || exit 1; _use_name=kernel; _use_prompt; [[ \$(print -rP -- \"\$PROMPT\") == *\"[kernel]\"* ]]" 2>/dev/null'
 check "prompt: command duration"      'zsh -ic "_cmd_start; sleep 2.2; _cmd_done; [[ \$_cmd_took == 2s ]]" 2>/dev/null'
+check "tmux: sysstat (cpu/mem/net)"   'rm -f ${XDG_RUNTIME_DIR:-/tmp}/tmux-sysstat-$UID; ~/.config/tmux/scripts/sysstat.sh 160 m y r | grep -q "cpu .*mem " && [ -z "$(~/.config/tmux/scripts/sysstat.sh 80 m y r)" ]'
 check "tmux: status bar scripts"      'cd ~/dotfiles && ~/.config/tmux/scripts/gitbranch.sh ~/dotfiles | grep -q . && [ -z "$(~/.config/tmux/scripts/gitbranch.sh /)" ]'
 check "nvim: spell on in C files"  'printf "int main(void){return 0;}\n" > /tmp/s.c; nvim --headless /tmp/s.c +"lua assert(vim.wo.spell)" +qa'
 check "nvim: markdown + cscope load"  'printf "# T\n" > /tmp/m.md; nvim --headless /tmp/m.md +"lua require(\"lazy\").load({plugins={\"render-markdown.nvim\",\"markdown-preview.nvim\",\"cscope_maps.nvim\"}}); assert(vim.fn.exists(\":RenderMarkdown\")==2 and vim.fn.exists(\":Cscope\")==2)" +qa'
