@@ -33,7 +33,7 @@ autoload -Uz vcs_info
 zstyle ':vcs_info:*' enable git
 zstyle ':vcs_info:git:*' formats ' %F{magenta}%b%f'
 _host=''; [[ -n $SSH_CONNECTION ]] && _host='%F{yellow}%n@%m%f '
-PROMPT='${_host}${_use_name:+%F{cyan}[$_use_name]%f }%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
+PROMPT='${_host}${_use_p}%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
 
 # right side: how long the last command took (only if ≥ 2s) and when the prompt was drawn
 [[ $COLORTERM == (truecolor|24bit) ]] || zmodload zsh/nearcolor 2>/dev/null   # hex colours on non-truecolor terms
@@ -53,6 +53,8 @@ _cmd_done() {
 add-zsh-hook preexec _cmd_start
 add-zsh-hook precmd  _cmd_done
 add-zsh-hook precmd  vcs_info
+_use_prompt() { _use_p=${_use_name:+"%F{cyan}[$_use_name]%f "}; }   # (a `}` inside %F{..} would end a ${..:+..} early)
+add-zsh-hook precmd  _use_prompt
 RPROMPT='%F{${_m:-#7b8496}}${_cmd_took:+took $_cmd_took · }%*%f'
 
 # ── fzf: Ctrl-R history, Ctrl-T files, Alt-C cd ───────────────────────────────

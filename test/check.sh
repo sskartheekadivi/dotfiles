@@ -28,6 +28,7 @@ check "kpv: cloned, linked, patchcheck runs" '[ -x ~/tools/kernel_patch_verify/k
 check "tools: tig cscope delta difft" 'command -v tig cscope delta difft >/dev/null'
 check "git: delta pager, pd/ps/dft"   'd=$(mktemp -d); cd $d; git init -q; printf "int a;\n" > a.c; git add .; git -c user.email=a@b -c user.name=n commit -qm i; echo "int b;" >> a.c; git diff | grep -q "a.c"; git pd | grep -q "^+int b;"; git dft | grep -q "int b"; git ps | grep -q "^commit"'
 check "tig config parses"             'script -qec "tig --version" /dev/null | grep -q tig; printf "q" | script -qec "TERM=xterm tig status" /dev/null 2>&1 | grep -qi "error in"; [ $? -ne 0 ]'
+check "prompt: renders clean, shows [env]" 'zsh -ic "_use_prompt; a=\$(print -rP -- \"\$PROMPT\"); [[ \$a != *\"[]\"* && \$a != *\"}\"* ]] || exit 1; _use_name=kernel; _use_prompt; [[ \$(print -rP -- \"\$PROMPT\") == *\"[kernel]\"* ]]" 2>/dev/null'
 check "prompt: command duration"      'zsh -ic "_cmd_start; sleep 2.2; _cmd_done; [[ \$_cmd_took == 2s ]]" 2>/dev/null'
 check "tmux: status bar scripts"      'cd ~/dotfiles && ~/.config/tmux/scripts/gitbranch.sh ~/dotfiles | grep -q . && [ -z "$(~/.config/tmux/scripts/gitbranch.sh /)" ]'
 check "nvim: spell on in C files"  'printf "int main(void){return 0;}\n" > /tmp/s.c; nvim --headless /tmp/s.c +"lua assert(vim.wo.spell)" +qa'
