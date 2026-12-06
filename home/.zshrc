@@ -80,6 +80,7 @@ fi
 # ── aliases & functions ───────────────────────────────────────────────────────
 alias ls='ls --color=auto' ll='ls -lh' la='ls -lAh'
 alias grep='grep --color=auto'
+(( $+commands[bat] )) && alias cat='bat --paging=never'   # bat (Debian's batcat is linked as bat); `command cat` / `\cat` = the real one
 alias ..='cd ..' ...='cd ../..'
 alias v=nvim g=git
 alias nvimdiff='nvim -d'
