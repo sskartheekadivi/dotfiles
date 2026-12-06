@@ -22,9 +22,21 @@ gra              code action
 gD               declaration
 K                hover docs
 <Space>e         diagnostics for this line     ]d [d next/prev
+= who calls what (cscope; index builds itself in .git/cscope.out)
+<Space>cc        callers of the symbol under cursor      <Space>cd  functions it calls
+<Space>cs        every use of the symbol                 <Space>cg  its definition
+<Space>ci        files that #include this file           <Space>cf  open file by name
+<Space>ct        text search      <Space>ce  egrep       <Space>ca  places that assign it
+<Space>cb        rebuild cscope + ctags (after a big pull/rebase)
 = git (gitsigns)
 ]c  [c           next / prev changed hunk
 <Space>hp        preview hunk     <Space>hb  blame line
+= spell check (on for prose; in code only comments/strings)
+<Space>z         toggle on/off    ]s [s next/prev misspelling    z= suggestions
+zg               add word to dictionary (nvim/spell/en.utf-8.add, tracked in git)    zw  mark wrong
+= markdown
+<Space>mr        render in the buffer (also over ssh)    <Space>mp  live preview in browser
+                 over ssh: ssh -L 8686:localhost:8686 host, open the URL nvim prints
 = editing
 sa sd sr         surround add / delete / replace   (saiw" = quote word)
 gcc / gc{motion} toggle comment

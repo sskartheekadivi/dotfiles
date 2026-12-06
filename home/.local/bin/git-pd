@@ -1,0 +1,3 @@
+#!/bin/sh
+# git pd [args]  — plain patch-style diff (no delta). Add --staged for staged changes.
+exec git -c core.pager='less -FRX' diff "$@"

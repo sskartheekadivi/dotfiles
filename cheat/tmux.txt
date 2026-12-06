@@ -26,3 +26,5 @@ prefix T         toggle dark/light (whole setup)
 prefix r         reload config      prefix ?  this cheatsheet
 prefix C-a       send a literal Ctrl-a
 t [name]         (shell) attach-or-create a session
+= status bar (right side)
+[env] branch user@host hh:mm     env = `use kernel`… of this pane · branch of this pane's dir · host only over ssh

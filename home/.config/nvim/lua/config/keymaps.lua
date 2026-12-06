@@ -19,3 +19,9 @@ map("n", "<C-l>", "<C-w>l", { desc = "Window right" })
 -- re-indent selection without losing it
 map("v", "<", "<gv")
 map("v", ">", ">gv")
+
+-- spell: <Space>z toggles it · ]s [s next/prev misspelling · z= suggestions · zg add word · zw mark wrong
+map("n", "<leader>z", function()
+  vim.wo.spell = not vim.wo.spell
+  vim.notify("spell " .. (vim.wo.spell and "on" or "off"))
+end, { desc = "Toggle spell check" })

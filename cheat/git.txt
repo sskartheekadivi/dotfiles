@@ -7,6 +7,11 @@ git d / ds       diff / staged diff
 git br           branches with upstream
 git amend        amend, keep message
 git unstage <f>  remove from index
+= diffs (pager is delta, follows the theme; q quits, n/N jump between files)
+git pd [--staged] plain patch-style diff, no delta (what you'd mail)     git ps [commit]  plain `show`
+git dft          difftastic: structural, syntax-aware diff (reformatting noise disappears)
+tig              browse log / blame / stage hunks (h = help)   tig status    tig blame FILE
+                 in tig:  P  write a patch file for the selected commit → ~/patches
 = kernel patch flow
 b4 am <msgid>    fetch a series from lore → mbox, then  git am <file>
 b4 prep -n x     start a series        b4 send --dry-run

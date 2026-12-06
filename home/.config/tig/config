@@ -1,0 +1,9 @@
+# tig — text UI for git. Run `tig` (log), `tig status`, `tig blame FILE`, `tig FILE`.  Press h for help.
+set mouse = true
+set line-graphics = utf-8
+set diff-context = 5
+set main-view = date:relative-compact author:email-user=yes,width=12 id:no commit-title:graph=yes,refs=yes
+set blame-view = date:relative-compact author:email-user=yes,width=12 id:yes,color line-number:yes,interval=1 text
+# a patch file for the selected commit, in ~/patches (what you'd mail)
+bind main P !git format-patch -1 %(commit) -o ~/patches
+bind diff P !git format-patch -1 %(commit) -o ~/patches

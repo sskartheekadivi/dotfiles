@@ -15,7 +15,7 @@ Existing files are moved to `~/.dotfiles-backup/<time>/`, never deleted.
 | | |
 |---|---|
 | `keys` | fuzzy-search every keybinding I own |
-| `keys nvim` / `tmux` / `shell` / `git` | one sheet |
+| `keys nvim` / `tmux` / `shell` / `git` / `kernel` | one sheet |
 | nvim: `<Space>` + wait | which-key menu · `<Space>?` searches all keymaps |
 | tmux: `prefix ?` | the cheatsheet in a popup (prefix = `Ctrl-a`) |
 
@@ -26,7 +26,7 @@ Everything under `home/` is symlinked to the same path under `$HOME`. To add a d
 ```
 home/.zshrc .zshenv .gitconfig       shell, git
 home/.config/{nvim,tmux,kitty,clangd,git}  editor, multiplexer, terminal
-home/.local/bin/{keys,pj}            my two commands
+home/.local/bin/{keys,pj,theme,patchcheck,gitpager,git-pd,git-ps,git-dft}   my commands
 themes/*.palette                     all colours, one file per mode (edit + `theme apply`)
 home/.config/use/*.sh                build environments for `use kernel|uboot|zephyr` (toolchains are looked up under $SDK = ~/sdk)
 cheat/*.txt                          what `keys` shows — edit when you change a binding
@@ -41,8 +41,9 @@ Per-machine, untracked: `~/.zshrc.local`, `~/.gitconfig.local` (name/email; also
 - `<Space>p` / `<Space>P` switch to any repo under `~/code` (set `PJ_ROOTS` to change), then find / grep.
 - `gd` uses clangd; if it can't, it falls back to ctags. Tags are built in the background the first time you open a C file in a repo.
 - In a built kernel tree, `compile_commands.json` is generated automatically. Other trees (U-Boot, Zephyr) rely on ctags, or put a `compile_commands.json` in the root.
+- cscope (`<Space>c…`) answers "who calls this"; its index is built in the background into `.git/cscope.out`.
 - tmux: `prefix f` / `pj` → one session per repo.
 
 ## Versions
 
-nvim, tree-sitter CLI, zoxide, kitty are pinned at the top of `install` (apt is too old on 22.04). `b4` and `ruff` come from pipx. Plugin versions are locked in `lazy-lock.json`.
+nvim, tree-sitter CLI, zoxide, kitty, delta, difftastic are pinned at the top of `install` (apt is too old on 22.04). `b4` and `ruff` come from pipx. Plugin versions are locked in `lazy-lock.json`.

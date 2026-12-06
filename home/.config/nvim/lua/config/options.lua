@@ -38,3 +38,8 @@ opt.signcolumn = "yes"
 opt.ignorecase = true
 opt.smartcase = true
 opt.hlsearch = true
+
+-- spell checking: on for prose and for comments/strings in code (treesitter marks those); <Space>z toggles it
+opt.spelllang = "en_us"
+opt.spelloptions = "camel"
+opt.spellfile = vim.fn.stdpath("config") .. "/spell/en.utf-8.add"   -- zg adds a word here (tracked in git)

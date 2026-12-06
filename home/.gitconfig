@@ -4,6 +4,13 @@
 
 [core]
 	editor = nvim
+	pager = gitpager
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	line-numbers = true
+	syntax-theme = ansi
 [init]
 	defaultBranch = main
 [pull]

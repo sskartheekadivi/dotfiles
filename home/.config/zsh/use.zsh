@@ -30,6 +30,11 @@ use_tc() {
   print -r -- ${${(On)m}[1]}
 }
 
+_use_sync() {   # tell the tmux status bar which env this pane has
+  [[ -n $TMUX && -n $TMUX_PANE ]] && command tmux set -pq -t "$TMUX_PANE" @use "$_use_name" \; refresh-client -S 2>/dev/null
+  return 0
+}
+
 _use_reset() {
   local k
   for k in ${(k)_use_saved}; do
@@ -38,6 +43,7 @@ _use_reset() {
   _use_saved=()
   [[ -n $_use_path0 ]] && PATH=$_use_path0
   _use_path0='' _use_name=''
+  _use_sync
 }
 
 _use_show() {
@@ -62,6 +68,7 @@ use() {
   _use_reset                    # never stack two environments
   _use_name=$name
   if ! source $dir/$name.sh; then _use_reset; return 1; fi
+  _use_sync
   _use_show
 }
 

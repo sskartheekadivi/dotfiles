@@ -22,6 +22,8 @@ NVIM_VERSION="${NVIM_VERSION:-v0.12.4}"
 TS_VERSION="${TS_VERSION:-v0.27.2}"
 ZOXIDE_VERSION="${ZOXIDE_VERSION:-0.11.0}"
 KITTY_VERSION="${KITTY_VERSION:-0.51.1}"
+DELTA_VERSION="${DELTA_VERSION:-0.23.0}"
+DIFFT_VERSION="${DIFFT_VERSION:-0.72.0}"
 TOOLS="${TOOLS:-$HOME/tools}"   # cloned third-party helper repos (not mine → not ~/code; not toolchains → not ~/sdk)
 
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -30,8 +32,8 @@ warn() { printf '  \033[33m!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 case "$(uname -m)" in
-  x86_64)        NVIM_ARCH=x86_64; TS_ARCH=x64;   ZO_ARCH=x86_64 ;;
-  aarch64|arm64) NVIM_ARCH=arm64;  TS_ARCH=arm64; ZO_ARCH=aarch64 ;;
+  x86_64)        NVIM_ARCH=x86_64; TS_ARCH=x64;   ZO_ARCH=x86_64;  RS_TRIPLE=x86_64-unknown-linux-musl ;;
+  aarch64|arm64) NVIM_ARCH=arm64;  TS_ARCH=arm64; ZO_ARCH=aarch64; RS_TRIPLE=aarch64-unknown-linux-gnu ;;
   *) die "unsupported arch $(uname -m)" ;;
 esac
 
@@ -47,7 +49,7 @@ step_packages() {
   # Present, with the same names, on Debian 13 and Ubuntu 22.04.
   $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
     git curl ca-certificates unzip xz-utils build-essential \
-    zsh tmux fzf ripgrep fd-find bat xclip universal-ctags git-email pipx \
+    zsh tmux fzf ripgrep fd-find bat xclip universal-ctags cscope tig git-email pipx \
     zsh-autosuggestions zsh-syntax-highlighting
   ok "core packages"
 
@@ -97,6 +99,20 @@ step_tools() {
   for pkg in b4 ruff; do
     if command -v "$pkg" >/dev/null || [ -x "$BIN/$pkg" ]; then ok "$pkg present"
     else PIPX_BIN_DIR="$BIN" pipx install "$pkg" >/dev/null 2>&1 && ok "$pkg (pipx)" || warn "$pkg install failed"; fi
+  done
+
+  # delta (pretty git pager) and difftastic (syntax-aware diff): not in apt on Ubuntu 22.04
+  local rel
+  for rel in "delta $DELTA_VERSION" "difft $DIFFT_VERSION"; do
+    set -- $rel; local bin=$1 ver=$2 url
+    if [ "$("$BIN/$bin" --version 2>/dev/null | head -1 | awk '{print $2}')" = "$ver" ]; then ok "$bin $ver already installed"; continue; fi
+    if [ "$bin" = delta ]; then url="https://github.com/dandavison/delta/releases/download/$ver/delta-$ver-$RS_TRIPLE.tar.gz"
+    else url="https://github.com/Wilfred/difftastic/releases/download/$ver/difft-$ver-$RS_TRIPLE.tar.gz"; fi
+    local tmp; tmp="$(mktemp -d)"
+    if curl -fsSL "$url" | tar -xz -C "$tmp" --wildcards "*$bin" --strip-components=0 2>/dev/null \
+       && install -m755 "$(find "$tmp" -type f -name "$bin" | head -1)" "$BIN/$bin"; then ok "$bin $ver"
+    else warn "$bin $ver download failed (git falls back to plain less)"; fi
+    rm -rf "$tmp"
   done
 
   # zoxide: only if apt didn't have it (Ubuntu 22.04).
@@ -177,6 +193,12 @@ step_nvim() {
   nvim --headless "+Lazy! sync" +qa 2>&1 | tail -5 || true
   nvim --headless \
     "+lua require('nvim-treesitter').install(require('config.langs')):wait(600000)" +qa 2>&1 | tail -5 || true
+  # spell dictionary: nvim would otherwise stop and ask to download it on first use
+  local sp="$HOME/.local/share/nvim/site/spell" f
+  mkdir -p "$sp"
+  for f in en.utf-8.spl en.utf-8.sug; do
+    [ -s "$sp/$f" ] || curl -fsSL "https://ftp.nvim.org/runtime/spell/$f" -o "$sp/$f" || { rm -f "$sp/$f"; warn "couldn't fetch $f (spell check will ask on first use)"; }
+  done
   ok "nvim ready"
 }
 
@@ -239,7 +261,7 @@ step_kpv() {
 step_summary() {
   say "done"
   export PATH="$BIN:$PATH"
-  for t in zsh tmux nvim git fzf rg fd bat zoxide tree-sitter clangd; do
+  for t in zsh tmux nvim git fzf rg fd bat zoxide tree-sitter clangd tig cscope delta difft; do
     if command -v "$t" >/dev/null; then ok "$t"; else warn "$t missing"; fi
   done
   case "${SHELL:-}" in

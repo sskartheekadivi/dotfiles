@@ -32,9 +32,28 @@ bindkey '^[[1;5C' forward-word '^[[1;5D' backward-word                     # Ctr
 autoload -Uz vcs_info
 zstyle ':vcs_info:*' enable git
 zstyle ':vcs_info:git:*' formats ' %F{magenta}%b%f'
-precmd() { vcs_info }
 _host=''; [[ -n $SSH_CONNECTION ]] && _host='%F{yellow}%n@%m%f '
 PROMPT='${_host}${_use_name:+%F{cyan}[$_use_name]%f }%F{blue}%~%f${vcs_info_msg_0_} %(?.%F{green}.%F{red})❯%f '
+
+# right side: how long the last command took (only if ≥ 2s) and when the prompt was drawn
+[[ $COLORTERM == (truecolor|24bit) ]] || zmodload zsh/nearcolor 2>/dev/null   # hex colours on non-truecolor terms
+zmodload zsh/datetime
+autoload -Uz add-zsh-hook
+_m=$(sed -n 's/^muted=//p' ~/.local/state/theme-palette 2>/dev/null)
+_cmd_start() { _cmd_t0=$EPOCHREALTIME }
+_cmd_done() {
+  _cmd_took=''
+  [[ -n $_cmd_t0 ]] || return
+  local -i s=$(( EPOCHREALTIME - _cmd_t0 )); _cmd_t0=''
+  (( s >= 2 )) || return
+  (( s >= 3600 )) && _cmd_took+="$((s/3600))h "
+  (( s >= 60 ))   && _cmd_took+="$((s%3600/60))m "
+  _cmd_took+="$((s%60))s"
+}
+add-zsh-hook preexec _cmd_start
+add-zsh-hook precmd  _cmd_done
+add-zsh-hook precmd  vcs_info
+RPROMPT='%F{${_m:-#7b8496}}${_cmd_took:+took $_cmd_took · }%*%f'
 
 # ── fzf: Ctrl-R history, Ctrl-T files, Alt-C cd ───────────────────────────────
 if (( $+commands[fzf] )); then
@@ -75,7 +94,6 @@ fcd()   { local d; d=$(fd --type d 2>/dev/null | fzf) && cd "$d"; }   # fuzzy cd
 [[ -r ~/.config/zsh/use.zsh ]] && source ~/.config/zsh/use.zsh
 
 # ── plugins (installed by apt; paths are the same on Debian & Ubuntu) ─────────
-_m=$(sed -n 's/^muted=//p' ~/.local/state/theme-palette 2>/dev/null)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=${_m:-#7b8496}"   # the palette's muted colour (new shells)
 export BAT_THEME=ansi                          # bat uses the terminal palette → follows the theme
 for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do

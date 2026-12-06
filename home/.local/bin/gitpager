@@ -1,0 +1,8 @@
+#!/bin/sh
+# git's pager: delta, in the colours of the current theme. Falls back to plain less.
+# For a plain patch-style diff (what you'd mail): git pd / ps   — see `keys git`.
+if command -v delta >/dev/null 2>&1; then
+  [ "$(cat ~/.local/state/theme 2>/dev/null)" = light ] && mode=--light || mode=--dark
+  exec delta "$mode" "$@"
+fi
+exec less -FRX

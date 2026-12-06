@@ -39,6 +39,15 @@ local function run(cmd, cwd, done)
   vim.system(cmd, { cwd = cwd }, vim.schedule_wrap(function(r) done(r.code == 0) end))
 end
 
+function M.build_cscope(root, quiet)
+  local cmd = "git ls-files -- '*.[chS]' > .git/cscope.files"
+    .. " && nice cscope -bqk -i .git/cscope.files -f .git/cscope.out"
+  if not quiet then notify("cscope index building in the background …") end
+  run({ "sh", "-c", cmd }, root, function(ok)
+    if ok then notify("cscope ready for " .. vim.fs.basename(root)) else notify("cscope build failed") end
+  end)
+end
+
 local function setup_repo(root)
   if started[root] then return end
   started[root] = true
@@ -50,6 +59,9 @@ local function setup_repo(root)
       if ok then notify("tags ready for " .. vim.fs.basename(root)) end
     end)
   end
+
+  -- 1b. cscope index → <root>/.git/cscope.out (callers/callees/includers; also fine on an unbuilt tree)
+  if vim.fn.executable("cscope") == 1 and not exists(root .. "/.git/cscope.out") then M.build_cscope(root) end
 
   -- 2. kernel tree that has been built, but no compile_commands.json → generate it
   local gen = root .. "/scripts/clang-tools/gen_compile_commands.py"
@@ -84,5 +96,16 @@ vim.keymap.set("n", "gd", function()
     if not ok then vim.notify(err:gsub("^Vim.-:", ""), vim.log.levels.WARN) end
   end
 end, { desc = "Go to definition (LSP → tags)" })
+
+-- <Space>cb: rebuild cscope + ctags for this repo (after a big pull / rebase)
+vim.keymap.set("n", "<leader>cb", function()
+  local root = vim.fs.root(0, { ".git" })
+  if not root then return notify("not in a git repo") end
+  if vim.fn.executable("ctags") == 1 then
+    run({ "ctags", "-R", "--exclude=.git", "--exclude=Documentation", "--exclude=*.dts*",
+          "--languages=C,C++,Python,Rust,Sh,Make", "-f", ".git/tags", "." }, root, function() notify("tags rebuilt") end)
+  end
+  if vim.fn.executable("cscope") == 1 then M.build_cscope(root) end
+end, { desc = "Rebuild cscope + ctags index" })
 
 return M

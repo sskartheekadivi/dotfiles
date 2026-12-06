@@ -19,6 +19,8 @@ Ctrl-w           delete word back        Ctrl-u / Ctrl-k  delete to start / end
 Ctrl-← / →       by word   (Alt-b/f/p don't work inside tmux: tmux owns Alt)
 Up / Down        history matching what you've typed
 Right arrow      accept the grey suggestion
+= prompt
+right side: how long the last command took (if ≥ 2s) · time it finished. Left: [use env] dir branch ❯ (red ❯ = failed)
 = aliases
 v=nvim  g=git  ll  la  ..  ...
 = machine-specific

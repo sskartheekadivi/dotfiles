@@ -1,0 +1,4 @@
+#!/bin/sh
+# git dft [args]  — difftastic: structural, syntax-aware diff (understands code, not lines).
+DFT_BACKGROUND=$(cat ~/.local/state/theme 2>/dev/null || echo dark) DFT_COLOR=always \
+  exec git -c core.pager='less -FRX' -c diff.external=difft diff "$@"

@@ -27,3 +27,11 @@ autocmd("BufReadPost", {
     end
   end,
 })
+
+-- spell on by default where it makes sense (code: only comments/strings are checked)
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("spell_on", { clear = true }),
+  pattern = { "markdown", "text", "gitcommit", "mail", "rst", "c", "cpp", "python", "rust", "lua", "sh", "bash",
+              "devicetree", "kconfig", "make", "yaml", "javascript", "html", "css" },
+  callback = function() vim.wo.spell = true end,
+})

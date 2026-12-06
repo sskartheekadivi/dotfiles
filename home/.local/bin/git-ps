@@ -1,0 +1,3 @@
+#!/bin/sh
+# git ps [commit]  — plain patch-style `git show` (no delta): exactly what format-patch/mail would carry.
+exec git -c core.pager='less -FRX' show "$@"

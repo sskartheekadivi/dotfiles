@@ -5,6 +5,6 @@ return {
   opts = {
     delay = 300,
     icons = { mappings = false },
-    spec = { { "<leader>h", group = "git hunk" } },
+    spec = { { "<leader>h", group = "git hunk" }, { "<leader>c", group = "cscope" }, { "<leader>m", group = "markdown" } },
   },
 }
