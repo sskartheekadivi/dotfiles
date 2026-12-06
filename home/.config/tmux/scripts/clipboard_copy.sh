@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-if command -v xclip >/dev/null 2>&1; then
-    xclip -in -selection clipboard
-elif command -v wl-copy >/dev/null 2>&1; then
+# Local copy via xclip/wl-copy. Over SSH (no display) do nothing: tmux's set-clipboard
+# already sends the text to your laptop's clipboard with OSC52.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
     wl-copy
+elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then
+    xclip -in -selection clipboard
 else
-    tmux display-message "clipboard: no tool found — install xclip or wl-clipboard"
+    cat >/dev/null
 fi

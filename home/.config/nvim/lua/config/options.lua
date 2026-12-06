@@ -4,6 +4,16 @@ opt.number = true
 opt.relativenumber = true
 opt.mouse = "a"
 opt.clipboard = "unnamedplus"
+-- over ssh with no display: yank to the laptop's clipboard via OSC52 (paste stays in-nvim)
+if (vim.env.SSH_TTY or vim.env.SSH_CONNECTION) and not (vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY) then
+  local osc = require("vim.ui.clipboard.osc52")
+  local function paste() return { vim.fn.split(vim.fn.getreg(""), "\n"), vim.fn.getregtype("") } end
+  vim.g.clipboard = {
+    name = "osc52",
+    copy = { ["+"] = osc.copy("+"), ["*"] = osc.copy("*") },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+end
 opt.termguicolors = true
 opt.undofile = true
 opt.updatetime = 250
