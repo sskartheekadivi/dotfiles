@@ -1,0 +1,14 @@
+# sending kernel patches
+= before you send (TI wants this): patchcheck, from the kernel tree, patches committed
+patchcheck            check the last commit        patchcheck 3   last 3 commits
+patchcheck series     check the whole b4 branch    patchcheck base master   everything since master
+patchcheck full …     + slow complete tests (smatch, coccinelle, dtbs_check). Do this once before sending.
+                      report → ./report-kernel-patch-verify.txt ; fix everything, re-run until clean
+= send
+b4 prep -n topic -f master      start a series       b4 prep --edit-cover     edit the cover letter
+b4 prep --auto-to-cc            fill To/Cc           b4 send --reflect        mail yourself first (dry run)
+b4 send                         send for real        b4 am <msgid>            apply someone's series
+= where it lives
+~/tools/kernel_patch_verify     cloned by ./install kpv (runs in docker: ghcr.io/nmenon/arm-kernel-dev)
+kps                             shell inside that image (same env kpv uses)
+kpv -h                          all raw options

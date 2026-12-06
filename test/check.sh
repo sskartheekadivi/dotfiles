@@ -24,6 +24,7 @@ check "theme: tmux flips live"   'tmux new-session -d; theme dark >/dev/null; a=
 check "theme: nvim flips live"   'theme light >/dev/null; nvim --headless +"lua assert(vim.o.background==\"light\"); vim.system({\"theme\",\"dark\"}):wait(); vim.wait(2000, function() return vim.o.background==\"dark\" end); assert(vim.o.background==\"dark\")" +qa'
 check "theme: zsh still clean"   'theme light >/dev/null; out=$(script -qec "zsh -ic exit" /dev/null 2>&1); theme dark >/dev/null; [ -z "$out" ]'
 check "use: kernel/uboot/zephyr envs" 'zsh ~/dotfiles/test/use.zsh ~/dotfiles 2>&1 | tee /tmp/use.out | grep -q FAIL && { grep FAIL /tmp/use.out; false; } || [ "$(grep -c PASS /tmp/use.out)" -ge 15 ]'
+check "kpv: cloned, linked, patchcheck runs" '[ -x ~/tools/kernel_patch_verify/kpv ] && command -v kpv kps kernel_patch_verify >/dev/null && patchcheck --help | grep -q "last commit"'
 if command -v kitty >/dev/null; then
   cat > /tmp/kchk.py <<'PY'
 import sys

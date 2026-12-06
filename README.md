@@ -6,7 +6,7 @@ Debian 13 + Ubuntu 22.04. zsh · tmux · neovim. Tested from a clean box on both
 git clone git@github.com:sskartheekadivi/dotfiles.git ~/dotfiles && ~/dotfiles/install
 ```
 
-Re-run `./install` any time; it is idempotent. Steps: `packages` · `tools` · `link` · `nvim`.
+Re-run `./install` any time; it is idempotent. Steps: `packages` · `tools` · `link` · `nvim` · `kpv` (clones kernel_patch_verify into `~/tools`, pulls its docker image; run `patchcheck` in a kernel tree before sending patches).
 On a desktop also run `./install gui` (kitty terminal; skipped by default so servers stay clean).
 Existing files are moved to `~/.dotfiles-backup/<time>/`, never deleted.
 
