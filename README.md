@@ -15,7 +15,7 @@ Existing files are moved to `~/.dotfiles-backup/<time>/`, never deleted.
 | | |
 |---|---|
 | `keys` | fuzzy-search every keybinding I own |
-| `keys nvim` / `tmux` / `shell` / `git` / `kernel` | one sheet |
+| `keys nvim` / `tmux` / `shell` / `git` / `kernel` / `serial` | one sheet |
 | nvim: `<Space>` + wait | which-key menu · `<Space>?` searches all keymaps |
 | tmux: `prefix ?` | the cheatsheet in a popup (prefix = `Ctrl-a`) |
 
@@ -26,7 +26,7 @@ Everything under `home/` is symlinked to the same path under `$HOME`. To add a d
 ```
 home/.zshrc .zshenv .gitconfig       shell, git
 home/.config/{nvim,tmux,kitty,clangd,git}  editor, multiplexer, terminal
-home/.local/bin/{keys,pj,theme,patchcheck,gitpager,git-pd,git-ps,git-dft}   my commands
+home/.local/bin/{keys,pj,theme,patchcheck,ser,gitpager,git-pd,git-ps,git-dft}   my commands
 themes/*.palette                     all colours, one file per mode (edit + `theme apply`)
 home/.config/use/*.sh                build environments for `use kernel|uboot|zephyr` (toolchains are looked up under $SDK = ~/sdk)
 cheat/*.txt                          what `keys` shows — edit when you change a binding

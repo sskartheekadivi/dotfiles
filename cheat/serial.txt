@@ -1,0 +1,17 @@
+# serial consoles — `ser` (a daemon logs every ttyUSB*/ttyACM*; you and Claude can use the same port at once)
+= you
+ser                 pick a port (fzf) and open it      ser list   ports, state, baud, who's attached
+ser ttyUSB0         open it (also /dev/ttyUSB0 or an alias)        tmux: prefix S = open in a new window
+  in a session:     Ctrl-] q  detach     Ctrl-] b  send BREAK     Ctrl-] ?  help     Ctrl-] Ctrl-]  literal Ctrl-]
+ser baud ttyUSB0 921600     set + remember the baud (default 115200)       ser name ttyUSB0 uboot   → `ser uboot`
+ser release ttyUSB0         free the device for flashing tools     ser claim ttyUSB0   take it back
+ser log ttyUSB0             path of its log (~/.local/state/ser/…)   tail -f it, grep it, it has timestamps
+= Claude (the `serial-console` skill teaches it; or just say "use ser")
+ser read PORT -n 60          ser send PORT 'cmd' [--until REGEX]          ser wait PORT REGEX --timeout 60
+= unplug / replug
+nothing to do: state turns `disconnected`, your open session stays open and prints "[ser] connected" when the adapter returns.
+Same adapter = same session even if it comes back as another ttyUSBn. Logs keep going across it.
+= if it won't open
+no-permission → you're not in `dialout`: ./install ser, then log out/in      busy → another program holds it (`ser release`)
+garbage/AT commands in the log → ModemManager: ./install ser adds a udev rule, or: sudo systemctl disable --now ModemManager
+daemon: systemctl --user status ser     log: ~/.local/state/ser/daemon.log

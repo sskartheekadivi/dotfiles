@@ -7,6 +7,7 @@
 #   ./install link         symlink home/* into $HOME (backs up what it replaces)
 #   ./install nvim         sync nvim plugins + treesitter parsers
 #   ./install kpv          clone kernel_patch_verify into ~/tools, link it, pull its docker image
+#   ./install ser          serial consoles: dialout group, udev rule, ser background service
 #   ./install gui          kitty terminal (desktops only; not part of the default run)
 #
 # Supports apt-based distros: Debian 13, Ubuntu 22.04+ (tested in test/run).
@@ -202,6 +203,34 @@ step_nvim() {
   ok "nvim ready"
 }
 
+# ── ser: serial consoles shared with Claude (see `keys serial`) ───────────────
+step_ser() {
+  say "serial consoles (ser)"
+  local me; me="$(id -un)"
+  if getent group dialout >/dev/null; then
+    if id -nG "$me" | tr ' ' '\n' | grep -qx dialout; then ok "in the dialout group"
+    else $SUDO usermod -aG dialout "$me" && warn "added you to 'dialout': log out and back in once, then serial ports open" \
+           || warn "couldn't add you to dialout: sudo usermod -aG dialout $me"; fi
+  fi
+  # ModemManager probes USB serial adapters with AT commands, which garbles boot logs. Skip the usual dev-board adapters.
+  local rule=/etc/udev/rules.d/99-ser.rules ids='0403|10c4|1a86|067b|0451|0483|2e8a|2341|303a|1366|0d28|04b4'
+  local want; want="# ser: keep ModemManager away from dev-board USB serial adapters (FTDI CP210x CH340 PL2303 TI ST RPi Arduino Espressif SEGGER DAPLink)
+ACTION!=\"remove\", SUBSYSTEM==\"usb\", ATTR{idVendor}==\"$ids\", ENV{ID_MM_DEVICE_IGNORE}=\"1\"
+ACTION!=\"remove\", SUBSYSTEM==\"tty\", ATTRS{idVendor}==\"$ids\", ENV{ID_MM_DEVICE_IGNORE}=\"1\", ENV{ID_MM_PORT_IGNORE}=\"1\""
+  if [ "$(cat "$rule" 2>/dev/null)" = "$want" ]; then ok "udev rule present"
+  elif [ -d /etc/udev/rules.d ] && printf '%s\n' "$want" | $SUDO tee "$rule" >/dev/null 2>&1; then
+    $SUDO udevadm control --reload 2>/dev/null || true; ok "udev rule: ModemManager ignores dev-board adapters"
+  else warn "couldn't write $rule (needs sudo); if boot logs fill with AT junk: sudo systemctl disable --now ModemManager"; fi
+  # background daemon: logs every port even when nobody is attached
+  if command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user daemon-reload
+    systemctl --user enable ser.service >/dev/null 2>&1 && systemctl --user restart ser.service \
+      && ok "ser.service running (systemctl --user status ser)" || warn "couldn't start ser.service"
+  else
+    warn "no systemd user session here: ser starts its own daemon the first time you use it"
+  fi
+}
+
 # ── gui (desktops only) ───────────────────────────────────────────────────────
 # Official kitty build into ~/.local/kitty.app: same version on Debian and Ubuntu
 # (apt has 0.41 on Debian 13 and something ancient on 22.04).
@@ -310,11 +339,11 @@ step_summary() {
   echo "  Forgot a keybinding?  run: keys"
 }
 
-steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(packages tools link nvim kpv)
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(packages tools link nvim kpv ser)
 for s in "${steps[@]}"; do
   case "$s" in
-    packages|tools|link|nvim|kpv|gui) "step_$s" ;;
-    *) die "unknown step '$s' (packages tools link nvim kpv gui)" ;;
+    packages|tools|link|nvim|kpv|ser|gui) "step_$s" ;;
+    *) die "unknown step '$s' (packages tools link nvim kpv ser gui)" ;;
   esac
 done
 step_summary

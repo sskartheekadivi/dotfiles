@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+"""ser — serial consoles shared between you and Claude.
+
+A background daemon owns every /dev/ttyUSB* and /dev/ttyACM*, logs everything they print,
+and lets any number of clients attach at once (you in a terminal, Claude through `ser send`).
+
+  ser                      pick a port (fzf) and open it        ser list      what's there, and its state
+  ser ttyUSB0              open it in this terminal             ser /dev/ttyACM0   same
+      inside:  Ctrl-]  q detach · b send BREAK · ? help · Ctrl-] Ctrl-] sends a literal Ctrl-]
+  ser read   PORT [-n 40]  last lines of its log (timestamped, ANSI stripped)
+  ser send   PORT 'cmd'    type a line, print what comes back   [--until REGEX] [--idle 0.7] [--timeout 10] [--no-eol]
+  ser wait   PORT REGEX    block until REGEX appears in new output   [--timeout 60] [--history 50]
+  ser baud   PORT 921600   set (and remember) the baud rate     ser name PORT uboot   alias: `ser uboot`
+  ser release PORT         let go of the device (flashing tools need it)      ser claim PORT   take it back
+  ser break  PORT          send a serial BREAK (magic sysrq)    ser log PORT   path of the log file
+
+Unplugging is fine: the session stays, shows "disconnected", and resumes by itself when the adapter
+comes back (same adapter = same session, even if it returns as a different ttyUSBn). Nobody has to reattach.
+PORT = ttyUSB0 | /dev/ttyUSB0 | alias | part of the adapter's serial id.   Logs: ~/.local/state/ser/
+"""
+import asyncio, errno, fcntl, glob, json, os, re, select, signal, socket, subprocess, sys, termios, time, tty
+
+HOME = os.path.expanduser("~")
+RUN = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/ser-{os.getuid()}"
+SOCK = os.environ.get("SER_SOCK") or os.path.join(RUN, "ser.sock")
+STATE = os.environ.get("SER_STATE") or os.path.join(os.environ.get("XDG_STATE_HOME", HOME + "/.local/state"), "ser")
+GLOBS = os.environ.get("SER_GLOBS", "/dev/ttyUSB*:/dev/ttyACM*").split(":")
+BYID = os.environ.get("SER_BYID", "/dev/serial/by-id")
+SCAN_EVERY, ESC, EOLS = 1.0, 0x1D, {"cr": b"\r", "lf": b"\n", "crlf": b"\r\n", "none": b""}
+LOG_MAX, RING_MAX, FORGET_AFTER = 20 << 20, 256 << 10, 24 * 3600
+ANSI = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+
+def clean(data: bytes) -> str:
+    t = ANSI.sub(b"", data).replace(b"\r\n", b"\n").replace(b"\r", b"")
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", t.decode("utf-8", "replace"))
+
+
+def ago(t):
+    s = int(time.time() - t)
+    return f"{s}s" if s < 90 else f"{s // 60}m" if s < 5400 else f"{s // 3600}h" if s < 172800 else f"{s // 86400}d"
+
+
+# ══ the daemon ════════════════════════════════════════════════════════════════════════════════════════════════
+def open_port(path, baud):
+    const = getattr(termios, f"B{baud}", None)
+    if const is None:
+        raise ValueError(f"unsupported baud {baud}")
+    fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    try:
+        try:
+            fcntl.ioctl(fd, termios.TIOCEXCL)          # other programs get "busy" instead of garbling the stream
+        except OSError:
+            pass
+        iflag, oflag, cflag, lflag, _, _, cc = termios.tcgetattr(fd)
+        iflag &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK | termios.ISTRIP | termios.INLCR |
+                   termios.IGNCR | termios.ICRNL | termios.IXON | termios.IXOFF | termios.IXANY)
+        oflag &= ~termios.OPOST
+        lflag &= ~(termios.ECHO | termios.ECHONL | termios.ICANON | termios.ISIG | termios.IEXTEN)
+        cflag &= ~(termios.CSIZE | termios.PARENB | termios.CSTOPB | getattr(termios, "CRTSCTS", 0))
+        cflag |= termios.CS8 | termios.CLOCAL | termios.CREAD
+        cc[termios.VMIN], cc[termios.VTIME] = 1, 0
+        termios.tcsetattr(fd, termios.TCSANOW, [iflag, oflag, cflag, lflag, const, const, cc])
+    except Exception:
+        os.close(fd)
+        raise
+    return fd
+
+
+class Port:
+    def __init__(s, d, key, tty_name, path):
+        s.d, s.key, s.tty, s.path = d, key, tty_name, path
+        cfg = d.cfg["ports"].get(key, {})
+        s.baud, s.alias = cfg.get("baud", 115200), cfg.get("alias")
+        s.fd, s.state, s.err, s.since, s.last = None, "disconnected", "", time.time(), None
+        s.clients, s.ring, s.outbuf, s.bol, s.reported = {}, bytearray(), bytearray(), True, None
+        s.logpath = os.path.join(STATE, re.sub(r"[^A-Za-z0-9._-]", "_", key) + ".log")
+        s.openlog()
+
+    def openlog(s):
+        s.log = open(s.logpath, "ab", buffering=0)
+        s.logsize = os.path.getsize(s.logpath)
+
+    # -- output side: device → log, ring, every client
+    def log_write(s, data: bytes):
+        out, parts = bytearray(), data.split(b"\n")
+        for i, p in enumerate(parts):
+            last = i == len(parts) - 1
+            if not p and last:
+                continue
+            if s.bol:
+                t = time.time()
+                out += time.strftime("[%H:%M:%S", time.localtime(t)).encode() + b".%03d] " % (int(t * 1000) % 1000)
+            out += p + (b"" if last else b"\n")
+            s.bol = not last
+        if s.logsize + len(out) > LOG_MAX:
+            s.log.close()
+            os.replace(s.logpath, s.logpath + ".1")
+            s.openlog()
+        s.log.write(out)
+        s.logsize += len(out)
+
+    def emit(s, data: bytes):
+        s.ring += data
+        del s.ring[:-RING_MAX]
+        for w in list(s.clients):
+            try:
+                w.write(data)
+            except Exception:
+                s.clients.pop(w, None)
+
+    def on_readable(s):
+        try:
+            data = os.read(s.fd, 4096)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if not data:                                    # EIO / hangup: the adapter was unplugged
+            s.lost()
+            return
+        s.last = time.time()
+        s.log_write(data)
+        s.emit(data)
+
+    def note(s, msg):
+        if not s.bol:
+            s.log_write(b"\n")
+        s.log_write(f"--- {msg} ---\n".encode())
+        s.emit(f"\r\n\x1b[2m[ser] {msg}\x1b[0m\r\n".encode())
+
+    # -- input side: client bytes → device
+    def write(s, data: bytes):
+        if s.fd is None:
+            return False
+        s.outbuf += data
+        s.flush_out()
+        return True
+
+    def flush_out(s):
+        while s.outbuf and s.fd is not None:
+            try:
+                n = os.write(s.fd, s.outbuf)
+            except BlockingIOError:
+                s.d.loop.add_writer(s.fd, s.flush_out)
+                return
+            except OSError:
+                s.lost()
+                return
+            del s.outbuf[:n]
+        if s.fd is not None:
+            s.d.loop.remove_writer(s.fd)
+
+    # -- lifecycle
+    def close_fd(s):
+        if s.fd is not None:
+            s.d.loop.remove_reader(s.fd)
+            s.d.loop.remove_writer(s.fd)
+            try:
+                fcntl.ioctl(s.fd, termios.TIOCNXCL)    # really let go (flashing tools need the device)
+            except OSError:
+                pass
+            try:
+                os.close(s.fd)
+            except OSError:
+                pass
+            s.fd = None
+        s.outbuf.clear()
+
+    def try_open(s):
+        try:
+            s.fd = open_port(s.path, s.baud)
+        except PermissionError:
+            return s.fail("no-permission", f"cannot open {s.path}: add yourself to the 'dialout' group (log out/in)")
+        except (OSError, ValueError) as e:
+            return s.fail("busy" if getattr(e, "errno", 0) == errno.EBUSY else "error", str(e))
+        s.d.loop.add_reader(s.fd, s.on_readable)
+        s.state, s.err, s.since, s.reported = "connected", "", time.time(), None
+        s.note(f"connected {s.path} @{s.baud}")
+
+    def fail(s, state, err):
+        s.state, s.err = state, err
+        if s.reported != (state, err):
+            s.reported = (state, err)
+            s.note(f"{state}: {err}")
+
+    def lost(s):
+        if s.fd is None:
+            return
+        s.close_fd()
+        s.state, s.since = "disconnected", time.time()
+        s.note("disconnected")
+
+    def release(s):
+        s.close_fd()
+        s.state, s.since = "released", time.time()
+        s.note("released (device is free for other tools; `ser claim` takes it back)")
+
+    def info(s):
+        return {"name": s.tty, "key": s.key, "alias": s.alias, "state": s.state, "baud": s.baud, "err": s.err,
+                "clients": len(s.clients), "since": s.since, "last": s.last, "path": s.path, "log": s.logpath}
+
+
+class Daemon:
+    def __init__(s):
+        s.ports, s.seen = {}, {}
+        s.cfgpath = os.path.join(STATE, "config.json")
+        try:
+            s.cfg = json.load(open(s.cfgpath))
+        except Exception:
+            s.cfg = {}
+        s.cfg.setdefault("ports", {})
+
+    def save(s):
+        for p in s.ports.values():
+            s.cfg["ports"].setdefault(p.key, {}).update({"baud": p.baud, **({"alias": p.alias} if p.alias else {})})
+        tmp = s.cfgpath + ".tmp"
+        json.dump(s.cfg, open(tmp, "w"), indent=1)
+        os.replace(tmp, s.cfgpath)
+
+    def scan(s):
+        present = {}
+        for g in GLOBS:
+            for path in sorted(glob.glob(g)):
+                present[os.path.basename(path)] = path
+        ids = {os.path.realpath(l): os.path.basename(l) for l in glob.glob(BYID + "/*")}
+        for name in list(s.seen):
+            if name not in present:
+                del s.seen[name]
+        for name, path in present.items():
+            s.seen[name] = s.seen.get(name, 0) + 1
+            if s.seen[name] < 2:                       # udev creates the by-id link a moment after the node
+                continue
+            key = ids.get(os.path.realpath(path)) or name
+            p = s.ports.get(key)
+            if p is None:
+                p = s.ports[key] = Port(s, key, name, path)
+                p.try_open()
+            elif p.state in ("disconnected", "no-permission", "busy", "error"):
+                p.tty, p.path = name, path
+                p.try_open()
+            elif p.state == "connected" and p.tty != name:
+                p.tty, p.path = name, path
+        live = {n for n in present}
+        for p in list(s.ports.values()):
+            if p.state == "connected" and p.tty not in live:
+                p.lost()
+            if p.state in ("disconnected", "error") and not p.clients and time.time() - p.since > FORGET_AFTER:
+                p.close_fd(); p.log.close(); del s.ports[p.key]
+
+    def resolve(s, name):
+        n = name[5:] if name.startswith("/dev/") else name
+        ps = sorted(s.ports.values(), key=lambda p: p.state != "connected")
+        for test in (lambda p: p.tty == n, lambda p: p.alias == n):
+            m = [p for p in ps if test(p)]
+            if m:
+                return m[0]
+        m = [p for p in ps if n and n in p.key]
+        if len(m) == 1:
+            return m[0]
+        raise KeyError(f"no such port '{name}'. have: " + (", ".join(p.alias or p.tty for p in ps) or "(none)"))
+
+    async def handle(s, reader, writer):
+        try:
+            req = json.loads(await reader.readline())
+            cmd = req.get("cmd")
+            rep = lambda **kw: writer.write((json.dumps({"ok": True, **kw}) + "\n").encode())
+            if cmd == "ping":
+                return rep()
+            if cmd == "list":
+                return rep(ports=[p.info() for p in sorted(s.ports.values(), key=lambda p: p.tty)])
+            p = s.resolve(req["port"])
+            if cmd == "attach":
+                rep(port=p.tty, baud=p.baud, state=p.state, alias=p.alias)
+                n = int(req.get("replay", 0))
+                if n:
+                    writer.write(b"\r\n".join(bytes(p.ring).replace(b"\r\n", b"\n").split(b"\n")[-n - 1:]))
+                p.clients[writer] = req.get("mode", "rw")
+                try:
+                    while True:
+                        data = await reader.read(4096)
+                        if not data:
+                            break
+                        if p.clients.get(writer) == "rw" and not p.write(data):
+                            writer.write(b"\r\n\x1b[2m[ser] not connected: input dropped\x1b[0m\r\n")
+                finally:
+                    p.clients.pop(writer, None)
+                return
+            if cmd == "tail":
+                with open(p.logpath, "rb") as f:
+                    f.seek(0, 2); size = f.tell(); f.seek(max(0, size - (1 << 20)))
+                    lines = f.read().split(b"\n")[-int(req.get("n", 40)) - 1:]
+                return rep(text=b"\n".join(lines).decode("utf-8", "replace"), log=p.logpath, state=p.state)
+            if cmd == "baud":
+                b = int(req["baud"])
+                if getattr(termios, f"B{b}", None) is None:
+                    raise ValueError(f"unsupported baud {b}")
+                p.baud = b; s.save()
+                if p.fd is not None:
+                    p.close_fd(); p.state = "disconnected"; p.try_open()
+                return rep(baud=b)
+            if cmd == "name":
+                p.alias = req["alias"] or None; s.save(); return rep()
+            if cmd == "release":
+                p.release(); return rep()
+            if cmd == "claim":
+                if p.state == "released":
+                    p.state = "disconnected"; p.since = time.time(); p.try_open()
+                return rep(state=p.state, err=p.err)
+            if cmd == "break":
+                if p.fd is None:
+                    raise ValueError("not connected")
+                termios.tcsendbreak(p.fd, 0); return rep()
+            raise ValueError(f"unknown command {cmd}")
+        except Exception as e:
+            writer.write((json.dumps({"ok": False, "error": str(e.args[0] if isinstance(e, KeyError) else e)}) + "\n").encode())
+        finally:
+            try:
+                await writer.drain(); writer.close()
+            except Exception:
+                pass
+
+    async def run(s):
+        s.loop = asyncio.get_running_loop()
+        os.makedirs(STATE, 0o700, exist_ok=True)
+        os.makedirs(os.path.dirname(SOCK), 0o700, exist_ok=True)
+        if alive():
+            return
+        try:
+            os.unlink(SOCK)
+        except FileNotFoundError:
+            pass
+        server = await asyncio.start_unix_server(s.handle, SOCK)
+        os.chmod(SOCK, 0o600)
+        stop = asyncio.Event()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            s.loop.add_signal_handler(sig, stop.set)
+        while not stop.is_set():
+            try:
+                s.scan()
+            except Exception as e:
+                print("scan error:", e, file=sys.stderr, flush=True)
+            try:
+                await asyncio.wait_for(stop.wait(), SCAN_EVERY)
+            except asyncio.TimeoutError:
+                pass
+        server.close()
+        for p in s.ports.values():
+            p.close_fd()
+        try:
+            os.unlink(SOCK)
+        except OSError:
+            pass
+
+
+# ══ the clients ═══════════════════════════════════════════════════════════════════════════════════════════════
+def alive():
+    try:
+        c = socket.socket(socket.AF_UNIX); c.settimeout(1); c.connect(SOCK)
+        c.sendall(b'{"cmd":"ping"}\n'); ok = c.recv(100).startswith(b'{"ok"'); c.close(); return ok
+    except OSError:
+        return False
+
+
+def connect():
+    for attempt in (0, 1):
+        try:
+            c = socket.socket(socket.AF_UNIX); c.connect(SOCK); return c
+        except OSError:
+            if attempt:
+                break
+            os.makedirs(STATE, 0o700, exist_ok=True)
+            subprocess.Popen([sys.executable, os.path.realpath(__file__), "daemon"], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=open(os.path.join(STATE, "daemon.log"), "ab"), stderr=subprocess.STDOUT)
+            for _ in range(40):
+                time.sleep(0.1)
+                if alive():
+                    break
+    die("can't reach the ser daemon (try: systemctl --user restart ser, or `ser daemon` in a terminal)")
+
+
+def die(msg, code=1):
+    print(f"ser: {msg}", file=sys.stderr); sys.exit(code)
+
+
+def request(req, stream=False):
+    """→ (reply, socket, bytes already received after the reply line)"""
+    c = connect()
+    c.sendall((json.dumps(req) + "\n").encode())
+    buf = b""
+    while b"\n" not in buf:
+        d = c.recv(4096)
+        if not d:
+            die("daemon closed the connection")
+        buf += d
+    line, rest = buf.split(b"\n", 1)
+    rep = json.loads(line)
+    if not rep.get("ok"):
+        die(rep.get("error", "failed"))
+    if not stream:
+        c.close()
+    return rep, c, rest
+
+
+def ports():
+    return request({"cmd": "list"})[0]["ports"]
+
+
+COLORS = {"connected": "32", "disconnected": "31", "released": "33", "busy": "33", "no-permission": "31", "error": "31"}
+
+
+def cmd_list(args):
+    ps = ports()
+    if args.json:
+        print(json.dumps(ps, indent=1)); return
+    if not ps:
+        print("no serial ports (nothing plugged in? `ls /dev/ttyUSB* /dev/ttyACM*`)"); return
+    print(f"{'PORT':<10} {'STATE':<13} {'BAUD':<8} {'CLIENTS':<8} {'LAST OUTPUT':<12} DEVICE")
+    for p in ps:
+        st = p["state"] + (f" {ago(p['since'])}" if p["state"] != "connected" else "")
+        col = f"\x1b[{COLORS.get(p['state'], '0')}m{st:<13}\x1b[0m" if sys.stdout.isatty() else f"{st:<13}"
+        dev = (f"({p['alias']}) " if p["alias"] else "") + (p["key"] if p["key"] != p["name"] else "")
+        last = ago(p["last"]) + " ago" if p["last"] else "-"
+        print(f"{p['name']:<10} {col} {p['baud']:<8} {p['clients']:<8} {last:<12} {dev}")
+        if p["err"] and p["state"] in ("no-permission", "busy", "error"):
+            print(f"           ↳ {p['err']}")
+
+
+def cmd_pick(args):
+    ps = [p for p in ports()]
+    if not ps:
+        die("no serial ports (plug one in; `ser list`)")
+    if len(ps) == 1:
+        return attach(ps[0]["name"])
+    if not sys.stdin.isatty() or not subprocess.run(["which", "fzf"], capture_output=True).returncode == 0:
+        return cmd_list(args)
+    lines = "\n".join(f"{p['name']}\t{p['state']}\t{p['baud']}\t{p['alias'] or ''} {p['key'] if p['key'] != p['name'] else ''}" for p in ps)
+    r = subprocess.run(["fzf", "--height", "40%", "--reverse", "--prompt", "serial> "], input=lines, text=True, capture_output=False,
+                       stdout=subprocess.PIPE)
+    if r.returncode == 0 and r.stdout.strip():
+        attach(r.stdout.split("\t")[0])
+
+
+def attach(port, ro=False):
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        die("`ser PORT` needs a terminal. Scripts/Claude: use `ser send`, `ser read`, `ser wait`")
+    rep, c, rest = request({"cmd": "attach", "port": port, "mode": "ro" if ro else "rw", "replay": 15}, stream=True)
+    sys.stdout.write(f"\x1b[2m[ser] {rep['port']}{' (' + rep['alias'] + ')' if rep['alias'] else ''} @{rep['baud']} {rep['state']}"
+                     f" · Ctrl-] q detach · b break · ? help{' · READ-ONLY' if ro else ''}\x1b[0m\r\n")
+    old = termios.tcgetattr(0)
+    tty.setraw(0)
+    esc = False
+    help_txt = b"\r\n\x1b[2m[ser] Ctrl-] then: q/. detach | b send BREAK | Ctrl-] literal Ctrl-] | any other key cancels\x1b[0m\r\n"
+    try:
+        os.write(1, rest)
+        while True:
+            r, _, _ = select.select([0, c], [], [])
+            if c in r:
+                d = c.recv(65536)
+                if not d:
+                    os.write(1, b"\r\n[ser] daemon went away\r\n"); return 1
+                os.write(1, d)
+            if 0 in r:
+                d = os.read(0, 4096)
+                if not d:
+                    return 0
+                out = bytearray()
+                for b in d:
+                    if esc:
+                        esc = False
+                        if b in (ord("q"), ord(".")):
+                            os.write(1, b"\r\n\x1b[2m[ser] detached\x1b[0m\r\n"); return 0
+                        elif b == ord("b"):
+                            request({"cmd": "break", "port": rep["port"]})
+                        elif b == ord("?"):
+                            os.write(1, help_txt)
+                        elif b == ESC:
+                            out.append(ESC)
+                    elif b == ESC:
+                        esc = True
+                    else:
+                        out.append(b)
+                if out and not ro:
+                    c.sendall(bytes(out))
+    finally:
+        termios.tcsetattr(0, termios.TCSADRAIN, old)
+        c.close()
+
+
+def collect(c, rest, idle, timeout, until, first_wait):
+    buf, last, start = bytearray(rest), time.time(), time.time()
+    rx = re.compile(until) if until else None
+    while True:
+        now = time.time()
+        if rx and rx.search(clean(bytes(buf))):
+            return clean(bytes(buf)), True
+        if now - start >= timeout:
+            return clean(bytes(buf)), False
+        if not rx and now - last >= (idle if buf else first_wait):
+            return clean(bytes(buf)), True
+        r, _, _ = select.select([c], [], [], 0.05)
+        if r:
+            d = c.recv(65536)
+            if not d:
+                die("connection closed")
+            buf += d; last = time.time()
+
+
+def cmd_send(a):
+    rep, c, rest = request({"cmd": "attach", "port": a.port, "mode": "rw", "replay": 0}, stream=True)
+    if rep["state"] != "connected":
+        die(f"{rep['port']} is {rep['state']}", 3)
+    c.sendall(a.text.encode().decode("unicode_escape").encode("latin-1") if a.escapes else a.text.encode())
+    c.sendall(b"" if a.no_eol else EOLS[a.eol])
+    text, ok = collect(c, b"", a.idle, a.timeout, a.until, max(a.idle, 1.5))
+    print(text, end="" if text.endswith("\n") or not text else "\n")
+    if a.until and not ok:
+        print(f"ser: timed out after {a.timeout}s waiting for /{a.until}/", file=sys.stderr); sys.exit(2)
+
+
+def cmd_wait(a):
+    rep, c, rest = request({"cmd": "attach", "port": a.port, "mode": "ro", "replay": a.history}, stream=True)
+    text, ok = collect(c, rest, 1e9, a.timeout, a.regex, 1e9)
+    if not ok:
+        print(f"ser: timed out after {a.timeout}s waiting for /{a.regex}/ on {rep['port']} ({rep['state']})", file=sys.stderr); sys.exit(2)
+    print("\n".join(text.splitlines()[-10:]))
+
+
+def cmd_read(a):
+    rep = request({"cmd": "tail", "port": a.port, "n": a.n})[0]
+    print(rep["text"] if a.raw else clean(rep["text"].encode()), end="")
+    if rep["state"] != "connected":
+        print(f"\n[ser] port is {rep['state']}", file=sys.stderr)
+
+
+def simple(cmd, **kw):
+    return request({"cmd": cmd, **kw})[0]
+
+
+def main():
+    import argparse
+    subs = {"list", "pick", "read", "send", "wait", "baud", "name", "release", "claim", "break", "log", "daemon", "attach", "help"}
+    argv = sys.argv[1:]
+    if not argv:
+        argv = ["pick"]
+    elif argv[0] not in subs and not argv[0].startswith("-"):
+        argv = ["attach"] + argv
+    if argv[0] in ("-h", "--help", "help"):
+        print(__doc__); return
+    ap = argparse.ArgumentParser(prog="ser", description="serial consoles shared with Claude")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    p = sp.add_parser("list"); p.add_argument("--json", action="store_true")
+    sp.add_parser("pick")
+    p = sp.add_parser("attach"); p.add_argument("port"); p.add_argument("--ro", action="store_true", help="watch only")
+    p = sp.add_parser("read"); p.add_argument("port"); p.add_argument("-n", type=int, default=40); p.add_argument("--raw", action="store_true")
+    p = sp.add_parser("send"); p.add_argument("port"); p.add_argument("text")
+    p.add_argument("--until", help="regex that ends the wait (e.g. '=> $' or 'login:')"); p.add_argument("--idle", type=float, default=0.7)
+    p.add_argument("--timeout", type=float, default=10); p.add_argument("--no-eol", action="store_true"); p.add_argument("--eol", choices=EOLS, default="cr")
+    p.add_argument("-e", "--escapes", action="store_true", help="interpret \\n \\x03 etc. in TEXT")
+    p = sp.add_parser("wait"); p.add_argument("port"); p.add_argument("regex"); p.add_argument("--timeout", type=float, default=60)
+    p.add_argument("--history", type=int, default=0, help="also look in the last N lines already printed")
+    p = sp.add_parser("baud"); p.add_argument("port"); p.add_argument("baud", type=int)
+    p = sp.add_parser("name"); p.add_argument("port"); p.add_argument("alias", nargs="?", default="")
+    for n in ("release", "claim", "break", "log"):
+        sp.add_parser(n).add_argument("port")
+    sp.add_parser("daemon")
+    a = ap.parse_args(argv)
+    if a.cmd == "daemon":
+        asyncio.run(Daemon().run())
+    elif a.cmd == "list": cmd_list(a)
+    elif a.cmd == "pick": cmd_pick(a)
+    elif a.cmd == "attach": sys.exit(attach(a.port, a.ro) or 0)
+    elif a.cmd == "read": cmd_read(a)
+    elif a.cmd == "send": cmd_send(a)
+    elif a.cmd == "wait": cmd_wait(a)
+    elif a.cmd == "baud": print(f"baud {simple('baud', port=a.port, baud=a.baud)['baud']} (remembered)")
+    elif a.cmd == "name": simple("name", port=a.port, alias=a.alias); print("ok")
+    elif a.cmd == "release": simple("release", port=a.port); print("released: other tools can use the device now; `ser claim` to take it back")
+    elif a.cmd == "claim":
+        r = simple("claim", port=a.port); print(r["state"] + (f": {r['err']}" if r["err"] else ""))
+    elif a.cmd == "break": simple("break", port=a.port); print("BREAK sent")
+    elif a.cmd == "log": print(request({"cmd": "tail", "port": a.port, "n": 0})[0]["log"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (BrokenPipeError, KeyboardInterrupt):
+        sys.exit(130)
