@@ -228,7 +228,46 @@ step_gui() {
     "$app/share/applications/kitty.desktop" > "$apps/kitty.desktop"
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
   ok "app menu entry"
-  echo "  Make it your default terminal (GNOME):  gsettings set org.gnome.desktop.default-applications.terminal exec kitty"
+  set_default_terminal "$app/bin/kitty"
+}
+
+# Make kitty what Ctrl+Alt+T opens, and what "open a terminal" means to other apps.
+# GNOME 42 (Ubuntu 22.04) has a built-in `terminal` shortcut that runs the default-applications exec;
+# GNOME 48 (Debian 13) has none: Ctrl+Alt+T is a custom shortcut, so we edit (or create) that one.
+set_default_terminal() {
+  local kitty="$1" MK=org.gnome.settings-daemon.plugins.media-keys
+  if command -v update-alternatives >/dev/null; then   # Debian/Ubuntu "x-terminal-emulator"
+    { $SUDO update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator "$kitty" 60 \
+        && $SUDO update-alternatives --set x-terminal-emulator "$kitty"; } >/dev/null 2>&1 \
+      && ok "x-terminal-emulator → kitty" \
+      || warn "couldn't set x-terminal-emulator (needs sudo): sudo update-alternatives --set x-terminal-emulator $kitty"
+  fi
+  if ! command -v gsettings >/dev/null || [[ "${XDG_CURRENT_DESKTOP:-}" != *GNOME* ]] || [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    warn "no GNOME session here: re-run ./install gui from a desktop terminal to bind Ctrl+Alt+T to kitty"; return 0
+  fi
+  gsettings set org.gnome.desktop.default-applications.terminal exec "$kitty"
+  gsettings set org.gnome.desktop.default-applications.terminal exec-arg -- 2>/dev/null || true
+  if gsettings list-keys $MK 2>/dev/null | grep -qx terminal; then
+    gsettings set $MK terminal "['<Primary><Alt>t']"; ok "Ctrl+Alt+T → kitty (GNOME terminal shortcut)"; return 0
+  fi
+  # custom shortcut: reuse the one bound to Ctrl+Alt+T, else make a new one
+  local base=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings paths p n=0 found=""
+  paths="$(gsettings get $MK custom-keybindings | grep -o "'[^']*'" | tr -d "'")"
+  for p in $paths; do
+    if gsettings get $MK.custom-keybinding:"$p" binding | grep -qi "<\(Primary\|Control\)><Alt>t'"; then
+      gsettings set $MK.custom-keybinding:"$p" command "$kitty"; found=1
+    fi
+  done
+  if [ -z "$found" ]; then
+    while echo "$paths" | grep -q "custom$n/"; do n=$((n+1)); done
+    p="$base/custom$n/"
+    gsettings set $MK.custom-keybinding:"$p" name 'Terminal'
+    gsettings set $MK.custom-keybinding:"$p" command "$kitty"
+    gsettings set $MK.custom-keybinding:"$p" binding '<Control><Alt>t'
+    local list="" q; for q in $paths "$p"; do list="${list:+$list, }'$q'"; done
+    gsettings set $MK custom-keybindings "[$list]"
+  fi
+  ok "Ctrl+Alt+T → kitty (custom shortcut)"
 }
 
 # ── kernel_patch_verify (TI recommends running it before sending patches) ─────

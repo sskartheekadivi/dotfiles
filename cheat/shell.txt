@@ -22,7 +22,7 @@ Right arrow      accept the grey suggestion
 = prompt
 right side: how long the last command took (if ≥ 2s) · time it finished. Left: [use env] dir branch ❯ (red ❯ = failed)
 = aliases
-v=nvim  g=git  ll  la  ..  ...  cat=bat (syntax-coloured; \cat for the real cat)
+v=nvim  g=git  ll  la  ..  ...  cat=bat (colours + pager for long files; cat -p = plain/no pager; \cat = real cat)
 = machine-specific
 ~/.zshrc.local   toolchains / CROSS_COMPILE / nvm — not in git
 = theme
@@ -30,6 +30,6 @@ theme            toggle dark/light for kitty + tmux + nvim + new shells + GNOME
 theme dark|light|status      (also: tmux prefix T, nvim <Space>T)
 = terminal (kitty) — all its keys are Ctrl+Shift+…, so tmux's Alt keys never clash
 Ctrl+Shift+C / V copy / paste       Ctrl+Shift+F5  reload kitty.conf
-F11              fullscreen on/off
+F11 or Ctrl+Shift+F11   fullscreen on/off
 Ctrl+Shift+= / -  font size         Ctrl+Shift+Backspace  reset font size
 Ctrl+Shift+Enter  new kitty window  (rarely needed — use tmux)
